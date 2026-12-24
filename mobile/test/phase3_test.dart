@@ -158,8 +158,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
       for (final label in [
-        'Choose a season',
         'Test League · Test Season',
         'Load more',
         'Retry',
