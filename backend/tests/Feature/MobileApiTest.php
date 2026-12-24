@@ -21,16 +21,22 @@ function mobileClaims(array $overrides = []): array
     ], $overrides);
 }
 
-function mobileKey(): string
+function mobileKeyPair(): array
 {
     $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
     expect($key)->not->toBeFalse();
     openssl_pkey_export($key, $pem);
     $details = openssl_pkey_get_details($key);
     $b64 = fn ($value) => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
-    Http::fake([GoogleIdTokenVerifier::CERTS_URL => Http::response(['keys' => [[
+    return [$pem, ['keys' => [[
         'kty' => 'RSA', 'alg' => 'RS256', 'kid' => 'test-key', 'n' => $b64($details['rsa']['n']), 'e' => $b64($details['rsa']['e']),
-    ]]], 200)]);
+    ]]]];
+}
+
+function mobileKey(): string
+{
+    [$pem, $jwks] = mobileKeyPair();
+    Http::fake([GoogleIdTokenVerifier::CERTS_URL => Http::response($jwks, 200)]);
     config(['services.google.mobile_audience' => 'mobile-server-client.apps.googleusercontent.com']);
 
     return $pem;
@@ -69,6 +75,9 @@ it('rejects signed tokens with unacceptable claims', function (array $claims) {
     $this->assertDatabaseCount('users', 0);
 })->with([
     'wrong audience' => [['aud' => 'other-client']],
+    'array audience' => [['aud' => ['mobile-server-client.apps.googleusercontent.com']]],
+    'noninteger expiration' => [['exp' => '4102444800']],
+    'invalid email' => [['email' => 'not-an-email']],
     'wrong issuer' => [['iss' => 'https://invalid.example']],
     'expired' => [['exp' => 1]],
     'missing subject' => [['sub' => '']],
@@ -98,10 +107,65 @@ it('does not merge users on email match or create accounts when Google is unavai
 
 it('rejects personal access tokens without the mobile ability and unauthenticated requests', function () {
     $this->getJson('/api/v1/competitions')->assertUnauthorized();
+    $this->get('/api/v1/competitions')->assertUnauthorized()->assertJsonStructure(['message']);
     $user = User::factory()->create();
-    $token = $user->createToken('other', ['other'])->plainTextToken;
+
+    foreach ([
+        $user->createToken('other', ['other'])->plainTextToken,
+        $user->createToken('other-wildcard', ['*'])->plainTextToken,
+        $user->createToken('mobile:wildcard', ['*'])->plainTextToken,
+        $user->createToken('other-explicit', ['mobile'])->plainTextToken,
+        $user->createToken('mobile:expired', ['mobile'], now()->subMinute())->plainTextToken,
+    ] as $token) {
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/competitions')->assertUnauthorized();
+    }
+});
+
+it('does not allow a staff web session to act as a mobile bearer token', function () {
+    $user = User::factory()->create(['google_id' => 'test-staff-subject', 'email' => 'staff@example.com']);
+    DB::table('staff_access')->insert(['email' => $user->email, 'role' => 'admin']);
+
+    $this->actingAs($user, 'web')->getJson('/api/v1/competitions')->assertUnauthorized();
+    $this->postJson('/api/v1/auth/logout')->assertUnauthorized();
+    $this->assertDatabaseCount('personal_access_tokens', 0);
+});
+
+it('recovers after unavailable or malformed Google JWKS without caching invalid provider keys', function () {
+    [$pem, $jwks] = mobileKeyPair();
+    config(['services.google.mobile_audience' => 'mobile-server-client.apps.googleusercontent.com']);
+    Http::fake([
+        GoogleIdTokenVerifier::CERTS_URL => Http::sequence()
+            ->pushStatus(503)
+            ->push(['keys' => [['kty' => 'RSA', 'alg' => 'RS256', 'kid' => 'test-key', 'n' => 'malformed']]], 200)
+            ->push($jwks, 200),
+    ]);
+
+    $this->postJson('/api/v1/auth/google', mobileLoginBody($pem))->assertServiceUnavailable();
+    $this->postJson('/api/v1/auth/google', mobileLoginBody($pem))->assertServiceUnavailable();
+    $this->assertDatabaseCount('users', 0);
+    $this->assertDatabaseCount('personal_access_tokens', 0);
+    $this->postJson('/api/v1/auth/google', mobileLoginBody($pem))
+        ->assertOk()->assertJsonStructure(['token_type', 'access_token', 'expires_at', 'user']);
+    // A validated key set is cached and reused; a fourth Google fetch would exhaust the fake sequence.
+    $this->postJson('/api/v1/auth/google', mobileLoginBody($pem, [], 'bfc0c0d0-5001-4eea-af26-2a700453f902'))->assertOk();
+    Http::assertSentCount(3);
+});
+
+it('keeps installations scoped to the Google subject even if their UUID is shared', function () {
+    $pem = mobileKey();
+    $first = $this->postJson('/api/v1/auth/google', mobileLoginBody($pem))->assertOk()->json('access_token');
+    $otherClaims = ['sub' => 'google-subject-2', 'email' => 'second-player@example.com'];
+    $second = $this->postJson('/api/v1/auth/google', mobileLoginBody($pem, $otherClaims))->assertOk()->json('access_token');
+
+    $this->assertDatabaseCount('users', 2);
+    $this->assertDatabaseCount('devices', 2);
+    $this->assertDatabaseCount('personal_access_tokens', 2);
     Auth::forgetGuards();
-    $this->withToken($token)->getJson('/api/v1/competitions')->assertUnauthorized();
+    $this->withToken($second)->postJson('/api/v1/auth/logout')->assertNoContent();
+    Auth::forgetGuards();
+    $this->withToken($first)->getJson('/api/v1/competitions')->assertOk();
+    $this->assertDatabaseCount('personal_access_tokens', 1);
 });
 
 it('returns only the selected season, filters and paginates players, shows UTC and Nepal deadlines, and fails closed for squads', function () {
@@ -134,4 +198,15 @@ it('returns only the selected season, filters and paginates players, shows UTC a
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$player, $player]])->assertUnprocessable();
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$otherPlayer]])->assertUnprocessable();
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$player]])->assertServiceUnavailable();
+    $foreignWeek = DB::table('gameweeks')->insertGetId(['season_id' => $other, 'name' => 'Other week', 'deadline' => '2027-01-01 12:30:00']);
+    $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $foreignWeek, 'player_ids' => [$player]])->assertUnprocessable();
+    $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => ['not-a-list' => $player]])->assertUnprocessable();
+
+    $literal = DB::table('players')->insertGetId(['season_id' => $season, 'club_id' => $home, 'name' => 'Test 100%_!', 'source_id' => 'P3', 'position' => 'DEF', 'price' => '4.00', 'status' => 'active']);
+    $query = http_build_query(['season_id' => $season, 'search' => '%_!']);
+    $this->getJson('/api/v1/players?'.$query)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $literal);
+
+    // The current-gameweek contract uses a strictly future deadline.
+    $this->travelTo(now()->setDate(2027, 1, 1)->setTime(12, 15));
+    $this->getJson("/api/v1/gameweeks/current?season_id=$season")->assertOk()->assertJsonPath('data', null);
 });
