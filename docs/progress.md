@@ -68,8 +68,19 @@ Backend follow-up on feature/phase3-backend-verification: tightened mobile-token
 
 Gate remains HOLD: real Google sign-in/Android device, approved competition data and squad rules are still blocked. Squad persistence remains disabled. Do not advance to Phase 4.
 
+### Phase 3 Flutter verification — feature/phase3-flutter-verification
+
+- PASS — initial mobile [Actions run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521693204) at 3b7c15a completed Flutter analysis, tests and Android debug APK compilation. This is separate from device sign-in.
+- PASS — generated the provisional Android project with Flutter 3.29.3 / Dart 3.7.2, locked dependencies and reran bash bootstrap-android.sh with --enforce-lockfile. Android NDK 27.0.12077973 matches the version requested in the baseline log. No Google configuration or signing keys are included.
+- Mobile changes cover Unicode player data, Nepal fixture times, search limits and pagination retry. See mobile/test/phase3_test.dart and the mobile README device checklist. No backend or OpenAPI edits.
+- HOLD — local flutter doctor -v found no Android SDK or Android device. Use hosted CI for the debug APK. Live Google and staging verification, roster reconciliation and business approvals remain pending. Stay in Phase 3.
+- PASS locally — flutter analyze --no-fatal-infos reported no issues. flutter test --no-pub --reporter expanded passed all 8 tests without hit-test warnings after targeting the season dropdown directly. The Flutter tests use synthetic responses and do not verify the live backend.
+- PASS — [Android scaffold CI](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) at af7ae5b installed NDK 27.0.12077973 and built the debug APK without the previous NDK mismatch warning.
+
 ### Phase 3 integration smoke checkpoint
 
 PASS — backend PR #1 merged into develop at a8e03350f6e3d0cd3ef372b11814410661b207b8. The new feature/phase3-api-smoke branch adds an isolated synthetic SQLite HTTP/Newman workflow. [HTTP smoke run 51522497026](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522497026/job/159229405032): 14 requests and 17 assertions, zero failures. See docs/PHASE3-HTTP-SMOKE.md. No production OAuth bypass, real data, credentials or new fantasy rules were introduced.
 
-The live Google login Postman collection still needs approved test OAuth and approved data. Flutter collaborator must integrate latest develop and review their separate PR. Full Phase 3 gate remains HOLD pending real phone/OAuth, real competition data and approved rules.
+The live Google login Postman collection still needs approved test OAuth and approved data. Flutter PR #3 is merged into develop; PR #2 integrates its changes and preserves both handoffs. Full Phase 3 gate remains HOLD pending real phone/OAuth, real competition data and approved rules.
+
+PR #2 review follow-up: select an OS-assigned loopback port per run, launch the directly managed PHP process, verify server startup ownership, report startup logs on failure, and seed competing past/future gameweeks. Hosted CI will exercise two concurrent isolated runners. The prior smoke pass is not evidence of the updated runner until the new checks complete.

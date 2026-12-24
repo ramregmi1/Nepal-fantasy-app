@@ -18,11 +18,16 @@ if (! $app->environment('testing') || $db->getDriverName() !== 'sqlite'
     || filesize($expected) !== 0 || ! str_starts_with(basename($dir), 'nepal-fantasy-smoke.')) {
     throw new RuntimeException('Refusing to seed anything except a fresh disposable smoke database.');
 }
+$appUrl = getenv('APP_URL');
+if (! is_string($appUrl) || ! preg_match('~^http://127\.0\.0\.1:[0-9]{1,5}$~D', $appUrl)
+    || ! filter_var(parse_url($appUrl, PHP_URL_PORT), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]])) {
+    throw new RuntimeException('Refusing to seed a non-loopback smoke endpoint.');
+}
 if (Artisan::call('migrate', ['--force' => true]) !== 0) {
     throw new RuntimeException('Smoke database migrations failed.');
 }
 
-$fixture = DB::transaction(function () {
+$fixture = DB::transaction(function () use ($appUrl) {
     $user = User::forceCreate([
         'name' => 'Synthetic Smoke User', 'email' => 'smoke-user@example.invalid',
         'google_id' => 'synthetic-smoke-subject', 'email_verified_at' => now(),
@@ -45,11 +50,15 @@ $fixture = DB::transaction(function () {
     $player = DB::table('players')->insertGetId(['season_id' => $season, 'club_id' => $home, 'name' => 'Smoke Player', 'source_id' => 'SM-P', 'position' => 'MID', 'price' => '4.50', 'status' => 'active']);
     $foreign = DB::table('players')->insertGetId(['season_id' => $other, 'club_id' => $otherClub, 'name' => 'Smoke Foreign', 'source_id' => 'SM-P', 'position' => 'MID', 'price' => '5.00', 'status' => 'active']);
     $deadline = now()->utc()->addDay()->startOfMinute();
+    DB::table('gameweeks')->insert([
+        ['season_id' => $season, 'name' => 'Synthetic past gameweek', 'deadline' => $deadline->copy()->subDays(2)->toDateTimeString()],
+        ['season_id' => $season, 'name' => 'Synthetic later gameweek', 'deadline' => $deadline->copy()->addDay()->toDateTimeString()],
+    ]);
     $week = DB::table('gameweeks')->insertGetId(['season_id' => $season, 'name' => 'Synthetic gameweek', 'deadline' => $deadline->toDateTimeString()]);
     DB::table('fixtures')->insert(['season_id' => $season, 'gameweek_id' => $week, 'home_id' => $home, 'away_id' => $away, 'kickoff' => $deadline->copy()->addHour()->toDateTimeString()]);
 
     return [
-        'base_url' => 'http://127.0.0.1:8765/api/v1', 'mobile_token' => $token1, 'second_token' => $token2,
+        'base_url' => $appUrl.'/api/v1', 'mobile_token' => $token1, 'second_token' => $token2,
         'competition_id' => (string) $competition, 'season_id' => (string) $season, 'player_id' => (string) $player,
         'foreign_player_id' => (string) $foreign, 'gameweek_id' => (string) $week,
         'deadline_utc' => $deadline->toIso8601String(), 'deadline_nepal' => $deadline->copy()->setTimezone('Asia/Kathmandu')->toIso8601String(),

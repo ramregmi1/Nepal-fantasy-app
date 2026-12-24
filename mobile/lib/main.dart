@@ -11,6 +11,15 @@ const background = Color(0xfff2f6f4);
 const tokenKey = 'mobile_token_v1';
 const installationKey = 'installation_uuid_v1';
 
+// Phase 3 schedules are modern Nepal time (UTC+05:45), regardless of phone zone.
+String nepalTime(Object? timestamp) {
+  final instant = DateTime.tryParse(timestamp?.toString() ?? '');
+  if (instant == null || !instant.isUtc) return 'Time unavailable';
+  final local = instant.add(const Duration(hours: 5, minutes: 45));
+  final iso = local.toIso8601String();
+  return '${iso.substring(0, 10)} · ${iso.substring(11, 16)} NPT';
+}
+
 void main() => runApp(const NepalFantasyApp());
 
 class NepalFantasyApp extends StatelessWidget {
@@ -338,7 +347,7 @@ class _BrowsePageState extends State<BrowsePage> {
         const Row(children: [
           Icon(Icons.calendar_today_outlined, color: Color(0xff9ce6bc), size: 18),
           SizedBox(width: 8),
-          Text('UPCOMING GAMEWEEK', style: TextStyle(color: Color(0xff9ce6bc), fontWeight: FontWeight.bold, letterSpacing: 1.3)),
+          Flexible(child: Text('UPCOMING GAMEWEEK', style: TextStyle(color: Color(0xff9ce6bc), fontWeight: FontWeight.bold, letterSpacing: 1.3))),
         ]),
         const SizedBox(height: 12),
         if (loadingWeek) const Center(child: CircularProgressIndicator(color: Colors.white))
@@ -348,12 +357,12 @@ class _BrowsePageState extends State<BrowsePage> {
         ] else if (gw == null) const Text('No upcoming deadline', style: TextStyle(color: Colors.white, fontSize: 20))
         else ...[
           Text('${gw['name']}', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-          Text('Deadline: ${(gw['deadline_nepal'] as String).replaceFirst('T', ' ')} (Nepal)', style: const TextStyle(color: Color(0xffc8ded7))),
+          Text('Deadline: ${nepalTime(gw['deadline_nepal'] ?? gw['deadline'])}', style: const TextStyle(color: Color(0xffc8ded7))),
           const SizedBox(height: 12),
-          Text('${fixtures.length} fixture(s)', style: const TextStyle(color: Colors.white)),
+          Text('${fixtures.length} ${fixtures.length == 1 ? 'fixture' : 'fixtures'}', style: const TextStyle(color: Colors.white)),
           for (final f in fixtures.take(3))
             Padding(padding: const EdgeInsets.only(top: 5),
-              child: Text('${f['home']['name']}  vs  ${f['away']['name']}', style: const TextStyle(color: Colors.white70))),
+              child: Text('${f['home']['name']}  vs  ${f['away']['name']}\n${nepalTime(f['kickoff'])}', style: const TextStyle(color: Colors.white70))),
         ],
       ]),
     );
@@ -399,8 +408,8 @@ class _BrowsePageState extends State<BrowsePage> {
           const SizedBox(height: 16), weekCard(), const SizedBox(height: 24),
           const Text('Players', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: ink)),
           const SizedBox(height: 12),
-          TextField(controller: search, onChanged: onSearch,
-            decoration: const InputDecoration(hintText: 'Search players', prefixIcon: Icon(Icons.search))),
+          TextField(controller: search, onChanged: onSearch, maxLength: 100,
+            decoration: const InputDecoration(counterText: '', hintText: 'Search players', prefixIcon: Icon(Icons.search))),
           const SizedBox(height: 12),
           Wrap(spacing: 8, children: [
             for (final p in <String?>[null, 'GK', 'DEF', 'MID', 'FWD'])
@@ -411,7 +420,7 @@ class _BrowsePageState extends State<BrowsePage> {
           ...players.map(playerTile),
           if (loadingPlayers) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
           else if (error != null) ...[
-            Text(error!), TextButton(onPressed: () => loadPlayers(), child: const Text('Retry')),
+            Text(error!), TextButton(onPressed: () => loadPlayers(append: players.isNotEmpty && page < lastPage), child: const Text('Retry')),
           ] else if (players.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 22),
             child: Center(child: Text('No players match your search.')))
           else if (page < lastPage) OutlinedButton(onPressed: () => loadPlayers(append: true), child: const Text('Load more')),

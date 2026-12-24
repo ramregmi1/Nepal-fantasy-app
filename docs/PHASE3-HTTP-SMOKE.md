@@ -16,7 +16,7 @@ The Postman collection checks:
 
 1. Unauthenticated mobile route rejects access.
 2. Unconfigured Google sign-in returns 503 (not successful Google sign-in).
-3. Competition/season selection, fixture, UTC/Nepal deadlines, player filter, pagination and form.
+3. Competition/season selection, nearest upcoming gameweek among past and later competitors, fixture, UTC/Nepal deadlines, player filter, pagination and form. The competing-gameweek fixture is a review follow-up pending new CI evidence.
 4. Missing season, duplicate and cross-season player IDs fail validation.
 5. Structural squad input returns 503 until approved fantasy constraints exist.
 6. Logging out one device revokes only its token; the other device remains authorized and is then revoked independently.
@@ -31,7 +31,7 @@ Prerequisites: PHP 8.3, Composer, Node 24, Bash, curl, SQLite PHP driver and bac
     composer install --no-interaction --prefer-dist
     bash tests/Smoke/run.sh
 
-The script generates a new temporary SQLite file and environment JSON; binds HTTP to 127.0.0.1:8765; runs the pinned Newman CLI via npm; removes the environment file, database and server on exit. If the loopback port is occupied the run refuses to use it. No real .env is changed; no test token or database should be committed, logged, or exported. The CI smoke workflow is separate from existing Phase checks, avoiding changes to the mobile job.
+The script generates a new temporary SQLite file and environment JSON; selects an OS-assigned loopback port per invocation; confirms its own directly managed PHP server has bound before making requests; runs the pinned Newman CLI via npm; removes the environment file, database and server on exit. A bind collision fails safely with startup diagnostics. The updated CI workflow runs two independent invocations concurrently; the historical results above apply to the original runner until the new CI completes. No real .env is changed; no test token or database should be committed, logged, or exported. The CI smoke workflow is separate from existing Phase checks, avoiding changes to the mobile job.
 
 ## Remaining owner/engineering decisions
 
