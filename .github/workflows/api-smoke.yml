@@ -1,0 +1,45 @@
+name: Phase 3 HTTP smoke
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'docs/nepal-fantasy.ci.postman_collection.json'
+      - '.github/workflows/api-smoke.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docs/nepal-fantasy.ci.postman_collection.json'
+      - '.github/workflows/api-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  http-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, openssl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: composer install --no-interaction --prefer-dist
+      - run: npm exec --yes --package=newman@6.2.1 -- newman --version
+      - name: Verify two concurrent isolated smoke runs
+        run: |
+          log_dir="$(mktemp -d)"
+          trap 'rm -rf "$log_dir"' EXIT
+          bash tests/Smoke/run.sh >"$log_dir/first.log" 2>&1 &
+          first=$!
+          bash tests/Smoke/run.sh >"$log_dir/second.log" 2>&1 &
+          second=$!
+          result=0
+          wait "$first" || result=1
+          wait "$second" || result=1
+          cat "$log_dir/first.log" "$log_dir/second.log"
+          exit "$result"

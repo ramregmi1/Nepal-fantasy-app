@@ -4,8 +4,8 @@
 
 The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1/Nepal-fantasy-app) is the shared source of truth; the owner approved public development. The original Phase 3 checkpoint was published to main at commit 9d31cb217c3334421a4647c9cf558ad220141c3b. Both feature branches were created from develop.
 
-- Backend/security branch: feature/phase3-backend-verification
-- Flutter/UI branch: feature/phase3-flutter-verification
+- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke (PR #2)
+- Flutter/UI branch: feature/phase3-flutter-verification (PR #3 merged into develop)
 - Integration branch: develop; main retains the reviewed baseline.
 - Branch protection is not configured: collaborators must avoid direct main/develop pushes and review pull requests.
 
@@ -15,16 +15,16 @@ The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1
 - backend/app/Modules/Auth/GoogleIdTokenVerifier.php: Google JWT signature via pinned firebase/php-jwt and HTTPS JWKS; issuer, audience, expiry, issued-at, subject, authorized parties and verified email checks.
 - MobileAuthController and RequireMobileToken: Google subject account lookup, one Sanctum mobile token per installation, 30-day expiry, current-token logout (no staff web-session replacement).
 - MobileFootballController and SquadValidator: competitions/seasons, upcoming gameweek in UTC and Nepal time, fixture info, filtered/paginated season players, explicit null form, structural squad checks, 503 for all otherwise valid submissions.
-- mobile/: Flutter code, secure storage, Google sign-in, selection and browsing. Android bootstrap script generates native scaffolding without overwriting authored Dart.
+- mobile/: Flutter code, secure storage, Google sign-in, selection and browsing. Android scaffold and pubspec.lock are tracked; bootstrap enforces the lockfile without overwriting authored Dart.
 - docs/openapi.yaml and Postman collection: unchanged team API contract and manual smoke checks.
 - backend/tests/Feature/MobileApiTest.php and mobile/test/: automated verification cases; consult docs/PHASE3-BACKEND-VERIFICATION.md and the mobile team handoff for observed results.
 - GitHub Actions: backend Composer validation, explicit PostgreSQL and SQLite test steps, and a separately configured Flutter analysis/test/debug build job.
 
 ## Suggested division for the two accounts
 
-Account 1 (backend/security): reviewed JWT failure handling and tightened mobile token authorization. Expanded PostgreSQL and SQLite CI test steps passed (30 tests / 200 assertions each). Review the backend pull request and its final head checks before merge. See docs/PHASE3-BACKEND-VERIFICATION.md for evidence and remaining checks.
+Account 1 (backend/security): reviewed JWT failure handling and tightened mobile token authorization. Expanded PostgreSQL and SQLite CI test steps passed (30 tests / 200 assertions each). Backend PR #1 is merged; review the HTTP smoke follow-up PR #2 and its new CI before merge. See docs/PHASE3-BACKEND-VERIFICATION.md for evidence and remaining checks.
 
-Account 2 (Flutter/UI): pull the same Phase 3 source; generate Android platform files, run flutter analyze/test/build, register approved OAuth IDs, verify an actual Android device and fix application issues. Restrict changes to mobile/ unless an API change is agreed with Account 1.
+Account 2 (Flutter/UI): Flutter verification PR #3 is merged; pull the latest develop, register approved OAuth IDs, verify an actual Android device and fix application issues. Restrict changes to mobile/ unless an API change is agreed with Account 1.
 
 Owner: supply real roster, OAuth/allowlist and approved squad rules. Share test evidence in pull requests. Do not start Phase 4 until the Phase 3 gate is reviewed.
 
@@ -44,8 +44,8 @@ The original checkpoint patch is retained for offline recovery only; do not appl
 ## Next evidence
 
 1. Backend PR #1 merged into develop. Its verification record is in docs/PHASE3-BACKEND-VERIFICATION.md.
-2. Review Flutter PR #3. The [Android job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) built the checked-in scaffold using NDK 27.0.12077973.
-3. Run Postman with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
+2. Flutter PR #3 merged into develop. The [Android job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) built the checked-in scaffold using NDK 27.0.12077973.
+3. Synthetic HTTP/Postman smoke previously passed 14 requests / 17 assertions (see docs/PHASE3-HTTP-SMOKE.md). Recheck CI for the concurrent-run and gameweek-selection improvements. Run Postman with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
 4. Provide hosted CI evidence, actual roster reconciliation and human rule approvals.
 5. Review the phase gate. Do not implement Phase 4 while the squad rules are missing.
 
@@ -58,4 +58,4 @@ Use the existing Git checkout. The earlier ZIP import instructions are historica
 - mobile/lib/api.dart and main.dart preserve Unicode names, show NPT kickoff and deadline times, limit search to the API length and retry the failed player page. mobile/test/phase3_test.dart uses synthetic data. A mocked 401 only verifies callback dispatch, not real device logout.
 - Next owner task: confirm the provisional app ID and register signing fingerprints and approved OAuth clients. Engineering should follow mobile/README.md on two installations against approved staging and record redacted evidence. Check server revocation and the Postman collection with the backend engineer.
 - HOLD for physical Google sign-in, real roster browsing, earlier external checks and approved rules. No Phase 4 work.
-- Local Flutter 3.29.3 analysis found no issues and all 8 tests passed. The Android scaffold and pubspec.lock are tracked. Use [PR #3](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) for final hosted build evidence before merging into develop.
+- Local Flutter 3.29.3 analysis found no issues and all 8 tests passed. The Android scaffold and pubspec.lock are tracked. Use [PR #3](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) for the final hosted build evidence; PR #3 has been merged into develop.
