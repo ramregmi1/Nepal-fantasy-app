@@ -1,0 +1,394 @@
+.desk {
+    --ink: #123d34;
+    --line: #e2e9e3;
+    display: flex;
+    min-height: 100vh;
+    background: #f5f7f4;
+    color: var(--ink);
+    font:
+        14px/1.5 system-ui,
+        sans-serif;
+}
+.desk button,
+.desk a,
+.desk label,
+.desk header,
+.desk .bar,
+.desk .heading,
+.desk .zone,
+.desk .brand,
+.desk .game span,
+.desk .roster p {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.desk button {
+    padding: 0;
+    color: inherit;
+    background: none;
+    border-radius: 9px;
+    font-weight: 550;
+}
+.desk button:hover,
+.desk a:hover {
+    opacity: 0.74;
+}
+.desk svg.lucide {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+.desk aside {
+    width: 220px;
+    background: #0b392f;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    padding: 30px 18px;
+    flex-shrink: 0;
+}
+.desk .brand {
+    font-size: 19px;
+    letter-spacing: -0.6px;
+    margin: 0 5px 42px;
+}
+.desk .brand svg {
+    color: #d8f58b;
+    width: 30px;
+    height: 30px;
+}
+.desk nav button {
+    width: 100%;
+    padding: 13px 16px;
+    text-transform: capitalize;
+    color: #d2e2db;
+    margin: 4px 0;
+    gap: 14px;
+}
+.desk nav .selected {
+    background: #dcf696;
+    color: #153e33;
+}
+.account {
+    margin-top: auto;
+    padding: 30px 12px 10px;
+    overflow-wrap: anywhere;
+}
+.account a,
+.account button {
+    margin-top: 18px;
+    font-size: 13px;
+}
+.account small,
+.desk .game small {
+    display: block;
+    opacity: 0.7;
+}
+.workspace {
+    min-width: 0;
+    flex: 1;
+}
+.desk header {
+    background: white;
+    padding: 20px 4%;
+    border-bottom: 1px solid var(--line);
+}
+.season {
+    font-weight: 650;
+    min-width: 0;
+}
+.season select {
+    appearance: none;
+    min-width: 0;
+    cursor: pointer;
+}
+.zone {
+    margin-left: auto;
+    color: #61756d;
+    font-size: 13px;
+}
+.badge {
+    background: #ecf5d9;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.desk main {
+    padding: 34px 4%;
+    max-width: 1500px;
+    margin: auto;
+}
+.heading {
+    margin-bottom: 26px;
+    flex-wrap: wrap;
+}
+.desk h1 {
+    font-weight: 700;
+    font-size: clamp(24px, 3vw, 32px);
+    letter-spacing: -1.2px;
+    margin-right: auto;
+    text-transform: capitalize;
+}
+.desk h2 {
+    font-weight: 650;
+    font-size: 18px;
+    letter-spacing: -0.45px;
+}
+.desk .primary,
+.desk .outline {
+    padding: 11px 16px;
+    background: #125541;
+    color: white;
+}
+.desk .outline {
+    background: white;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    outline: none;
+}
+.metrics,
+.columns {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 24px;
+}
+.desk .metrics button,
+.desk .panel {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+}
+.desk .metrics button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 20px;
+    text-align: left;
+    gap: 4px;
+    text-transform: capitalize;
+    color: #647970;
+}
+.metrics strong {
+    font-size: 32px;
+    color: var(--ink);
+    line-height: 1.1;
+}
+.desk .metrics svg {
+    grid-area: 1/2/3/3;
+    background: #e6f4e9;
+    color: #197558;
+    padding: 11px;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+}
+.desk .metrics button:nth-child(2) svg {
+    background: #eaf0ff;
+    color: #4567af;
+}
+.desk .metrics button:nth-child(3) svg {
+    background: #fff1d9;
+    color: #ae6b19;
+}
+.desk .metrics button:last-child svg {
+    background: #f1eafa;
+    color: #7c54ae;
+}
+.columns {
+    grid-template-columns: 1.9fr 1fr;
+    align-items: start;
+}
+.desk .bar {
+    justify-content: space-between;
+    padding: 21px 22px;
+}
+.bar button {
+    font-size: 13px;
+}
+.game {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr 1.35fr;
+    padding: 18px 22px;
+    border-top: 1px solid var(--line);
+    gap: 10px;
+    font-size: 13px;
+    align-items: center;
+}
+.game span {
+    font-weight: 600;
+}
+.pitch {
+    background: #104d40;
+    color: white;
+    border-radius: 16px;
+    overflow: hidden;
+    padding: 24px 24px 0;
+    margin-bottom: 18px;
+}
+.pitch small {
+    letter-spacing: 2px;
+    color: #defd90;
+    font-weight: bold;
+}
+.pitch h2 {
+    margin: 12px 0 4px;
+    font-size: 25px;
+}
+.pitch svg {
+    width: calc(100% + 48px);
+    margin: 0 -24px;
+}
+.roster p {
+    padding: 14px 22px;
+    border-top: 1px solid var(--line);
+    text-transform: capitalize;
+}
+.roster b {
+    margin-left: auto;
+}
+.roster i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #219967;
+}
+.roster .injured {
+    background: #e27f52;
+}
+.find,
+.empty {
+    padding: 22px;
+    color: #577168;
+}
+.find input {
+    width: 100%;
+}
+.scroll {
+    overflow: auto;
+}
+.desk table {
+    width: 100%;
+    white-space: nowrap;
+    text-align: left;
+}
+.desk td,
+.desk th {
+    border-top: 1px solid var(--line);
+    padding: 15px 20px;
+}
+.desk th {
+    background: #f9faf8;
+    text-transform: capitalize;
+}
+.desk dialog {
+    margin: auto;
+    border-radius: 18px;
+    width: min(94vw, 510px);
+    color: inherit;
+}
+.desk dialog::backdrop {
+    background: #06291f88;
+}
+.desk form {
+    display: grid;
+    padding: 24px;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+}
+.desk form .bar {
+    padding: 0;
+}
+.desk form label {
+    display: grid;
+    text-transform: capitalize;
+}
+.desk form input,
+.desk form select {
+    border: 1px solid #bacac2;
+    border-radius: 8px;
+    padding: 10px;
+    width: 100%;
+    min-width: 0;
+}
+.desk form .scroll {
+    max-height: 32vh;
+}
+.desk form a {
+    text-decoration: underline;
+}
+.desk [role="alert"] {
+    color: #a31e21;
+}
+.notice {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #153e33;
+    color: white;
+    padding: 14px;
+    border-radius: 8px;
+}
+.desk .mobile {
+    display: none;
+}
+@media (max-width: 1050px) {
+    .columns {
+        grid-template-columns: 1fr;
+    }
+    .metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .pitch svg {
+        max-height: 110px;
+    }
+    .desk .zone {
+        display: none;
+    }
+    .badge {
+        margin-left: auto;
+    }
+}
+@media (max-width: 800px) {
+    .desk aside {
+        display: none;
+    }
+    .desk aside.expanded {
+        display: flex;
+        position: fixed;
+        top: 68px;
+        bottom: 0;
+        overflow: auto;
+        z-index: 2;
+    }
+    .desk .mobile {
+        display: flex;
+    }
+    .desk .heading h1 {
+        width: 100%;
+    }
+    .desk .metrics button {
+        padding: 13px;
+    }
+    .metrics {
+        gap: 10px;
+    }
+    .game {
+        grid-template-columns: 1fr 1.4fr;
+    }
+    .game div {
+        grid-row: span 2;
+    }
+    .desk main {
+        padding-top: 18px;
+    }
+    .desk .outline,
+    .desk .primary {
+        padding: 10px;
+    }
+    .desk header {
+        height: 68px;
+    }
+}

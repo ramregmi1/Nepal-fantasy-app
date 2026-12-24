@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@source '../js';
+button,.signin {display:flex; justify-content:space-between; background:#093e35;color:white;padding:1rem 1.5rem;border-radius:.8rem;cursor:pointer}
+button:hover,.signin:hover {background:#216757}

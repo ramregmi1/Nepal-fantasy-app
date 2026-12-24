@@ -1,0 +1,16 @@
+# Pending decisions and evidence
+
+| Input / decision | Owner | Required for | Status |
+| --- | --- | --- | --- |
+| Private GitHub repo URL and collaborator access | Project owner | Hosted CI / both accounts | Not provided in this workspace |
+| Approved staff allowlist and Google web OAuth credentials | Owner + engineering | Phase 1 | BLOCKED |
+| Approved competition, season, player roster, fixture source and reconciliation | Product owner | Phase 2 | BLOCKED |
+| Final Android application ID and debug/release/Play SHA-1 fingerprints | Engineering + owner | Phase 3 physical sign-in | BLOCKED; provisional Android ID in bootstrap |
+| Mobile OAuth server client ID and trusted Android authorized parties | Engineering | Phase 3 | BLOCKED |
+| SDK/Compose setup, successful CI and physical phone evidence | Engineering | Phase 3 | NOT VERIFIED |
+| Approved squad size, budget, position quotas, club caps, player eligibility and deadline rules | Product owner | Phase 3 squad validation / Phase 4 | BLOCKED; no business rules invented |
+| Approved captain effects, transfer limits/penalties, squad snapshots | Product owner | Phase 4 | BLOCKED |
+| Main-plan section 4.1, versioned scoring rules and 20 independent real-match calculations | Product owner + operators | Phase 5 | BLOCKED |
+| Legal rules L1–L7 and Nepali lawyer review | Owner | G1/launch readiness | BLOCKED |
+
+Engineering choices introduced in Phase 3 pending owner review: one per-installation mobile token with 30-day expiry; nearest strictly future deadline defines current selection; pagination default 25/max 100; no scoring form until data exists; provisional Android package ID; pinned Flutter/OAuth dependencies. These are technical implementation choices, not final product rules.

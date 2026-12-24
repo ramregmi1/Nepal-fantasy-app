@@ -1,0 +1,120 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.status, this.message);
+  final int status;
+  final String message;
+  bool get unauthorized => status == 401;
+}
+
+class FantasyApi {
+  FantasyApi({required String baseUrl, http.Client? client})
+      : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
+        _client = client ?? http.Client() {
+    final uri = Uri.parse(_baseUrl);
+    if (uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !(uri.scheme == 'https' ||
+            (kDebugMode && uri.scheme == 'http' &&
+                ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host)))) {
+      throw ArgumentError('Configure an HTTPS API URL (debug localhost is allowed).');
+    }
+  }
+
+  final String _baseUrl;
+  final http.Client _client;
+  String? token;
+
+  Future<Map<String, dynamic>> _request(String method, String path,
+      {Map<String, String>? query, Map<String, dynamic>? body}) async {
+    try {
+      final request = http.Request(
+          method, Uri.parse('$_baseUrl/$path').replace(queryParameters: query))
+        ..headers['Accept'] = 'application/json'
+        ..followRedirects = false;
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+      if (body != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      final response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 204) return {};
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        // Never display raw server/debug responses, credentials or stack traces.
+        final code = response.statusCode;
+        throw ApiFailure(code, switch (code) {
+          401 => 'Your session has expired. Sign in again.',
+          409 => 'Account conflict. Contact support or try again.',
+          422 => 'Some information is invalid. Check your selection.',
+          429 => 'Too many requests. Wait a moment and retry.',
+          503 => 'This service is temporarily unavailable.',
+          _ => 'Something went wrong. Please retry.',
+        });
+      }
+      final result = jsonDecode(response.body);
+      if (result is! Map<String, dynamic>) {
+        throw const ApiFailure(0, 'Unexpected server response.');
+      }
+      return result;
+    } on ApiFailure {
+      rethrow;
+    } catch (_) {
+      throw const ApiFailure(0, 'Unable to connect. Check your internet and retry.');
+    }
+  }
+
+  Future<String> signIn(String idToken, String installationId) async {
+    final data = await _request('POST', 'auth/google',
+        body: {'id_token': idToken, 'installation_id': installationId});
+    final value = data['access_token'];
+    if (value is! String || value.isEmpty) {
+      throw const ApiFailure(0, 'The server did not return a session.');
+    }
+    return value;
+  }
+
+  Future<void> logout() async {
+    await _request('POST', 'auth/logout');
+  }
+
+  Future<List<Map<String, dynamic>>> competitions() async {
+    final result = await _request('GET', 'competitions');
+    return (result['data'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>?> currentGameweek(int seasonId) async {
+    final result = await _request('GET', 'gameweeks/current',
+        query: {'season_id': '$seasonId'});
+    return result['data'] as Map<String, dynamic>?;
+  }
+
+  Future<PlayerPage> players(int seasonId, String search, String? position,
+      int page) async {
+    final result = await _request('GET', 'players', query: {
+      'season_id': '$seasonId',
+      'search': search,
+      if (position != null) 'position': position,
+      'page': '$page',
+      'per_page': '25',
+    });
+    final meta = result['meta'] as Map<String, dynamic>;
+    return PlayerPage((result['data'] as List).cast<Map<String, dynamic>>(),
+        meta['current_page'] as int, meta['last_page'] as int);
+  }
+
+  void close() => _client.close();
+}
+
+class PlayerPage {
+  const PlayerPage(this.players, this.page, this.lastPage);
+  final List<Map<String, dynamic>> players;
+  final int page;
+  final int lastPage;
+}

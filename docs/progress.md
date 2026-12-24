@@ -1,0 +1,59 @@
+# Phase 1 — Staff access and application foundation
+
+The Laravel application is in backend/. Phase 1 uses web routes for staff authentication, user and device models/tables for identity, Laravel gates for admin permissions and Sanctum for future device authentication. Keep future domain code under app/Modules as each feature arrives. PostgreSQL stores durable data. Redis handles caches and Horizon jobs.
+
+## Migration order and ownership
+
+- Auth and Admin own users, devices linked to users, Sanctum tokens and staff_access keyed by approved email.
+- Competitions owns competitions → seasons and clubs. Players links players to clubs. Gameweeks belongs to seasons. Fixtures references gameweeks and both clubs.
+- Squads links users and gameweeks. Squad players and transfers reference squads and players.
+- Events links match_events to fixtures, players, staff and entry rounds. Conflicts link conflicting submissions.
+- Scoring versions rule sets and links player_match_points to player, fixture, revision and rule version. Leaderboards references gameweek and squad.
+- Notifications links notification deliveries to users and devices. Admin records actors and affected entities in activity_log.
+
+## External checks
+
+BLOCKED — no connected GitHub repository or hosted Actions run. The workflow runs on pushes and pull requests.
+BLOCKED — Google web client credentials and an approved staff account are pending. Simulated Google profiles cannot establish live OAuth success.
+
+## Local verification
+
+- PASS — Composer install and platform requirements on PHP 8.3.38. Five migrations applied on PostgreSQL 16, including Sanctum tokens.
+- PASS — vendor/bin/pest on SQLite and on a separate fantasy_test PostgreSQL database. Each run passed 8 tests and 54 assertions with mocked Google profiles.
+- PASS — npm run build. Chromium rendered the staff sign-in heading at widths 390 and 1280 without horizontal overflow. GET / returned HTTP 200.
+- PASS — Redis PING returned PONG and php artisan horizon:status reported running.
+- Pending — clean hosted checkout and live Google sign-in. Phase 2 has not started.
+
+## Phase 2 — Football management
+
+Started on request while Phase 1 external checks remain pending. Setup writes are admin-only by default. Season selection scopes clubs, player registrations, gameweeks and fixtures. The dashboard fetches all setup rows for client-side search at POC scale.
+
+PASS — PostgreSQL migrations and Vite build. SQLite and separate PostgreSQL tests passed 11 tests with 85 assertions each. Covered preview without writes, importing twice, invalid rows, permissions, editing, cross-season and same-club rejection, and Kathmandu 18:00 → UTC 12:15 → Kathmandu 18:00.
+
+PASS — Chromium /demo navigation and player search at 1280 and 390 pixels. Sample data is fictional. Staff writes were tested through Laravel requests with test identities.
+
+PENDING — obtain the selected competition and approved roster, import twice and reconcile counts with the source. Live staff sign-in and hosted CI remain unverified.
+
+## Phase 3 — Mobile API and first Android flow (source checkpoint)
+
+Built from the Phase 2 source ZIP, on a local feature branch. Phase 1/2 reported results above are historical; not rerun in this environment.
+
+- SOURCE IMPLEMENTED / NOT VERIFIED — six mobile API routes and JWT verifier using locked firebase/php-jwt v7.3.1; Sanctum token rotation per installation, device isolation, verified subject accounts. A 30-day token lifespan is a provisional engineering choice and requires review.
+- SOURCE IMPLEMENTED / NOT VERIFIED — season-scoped competitions, current gameweek based on nearest strictly future deadline, fixtures, UTC/Nepal-time fields, filtered player pagination and explicit null form.
+- SOURCE IMPLEMENTED / NOT VERIFIED — structural squad request validator (season membership, uniqueness). Valid structural requests return 503 until approved squad constraints and persistence are available. No squad writes are possible.
+- SOURCE IMPLEMENTED / NOT VERIFIED — Flutter application source for sign-in, selection, browsing, loading, empty, retry and expired states. Native Android scaffolding and pubspec.lock require Flutter SDK generation.
+- SOURCE IMPLEMENTED / NOT VERIFIED — OpenAPI draft, Postman smoke collection, backend JWT/auth/device/season/squad tests, Flutter API and widget tests, CI configuration.
+- BLOCKED — PHP/Composer/Flutter/Android SDK not installed in this workspace. Runtime commands, builds, real OAuth, Postman run and Android verification not executed.
+- BLOCKED — existing hosted GitHub CI and actual approved staff sign-in evidence, roster source reconciliation, approved squad rules, final OAuth configuration and physical phone test.
+- Gate: HOLD. Do not report production readiness or advance to Phase 4 before review.
+
+See docs/HANDOFF.md and docs/INPUTS.md for exact next steps.
+
+### Observed static checks for this checkpoint
+
+PASS — git diff --cached --check and bash -n mobile/bootstrap-android.sh.
+PASS — JSON parsing (Composer manifest/lock and Postman collection) and YAML parsing (OpenAPI, Flutter pubspec/lints and CI).
+PASS — all OpenAPI local reference targets resolve; all six documented HTTP methods/paths match routes/api.php; all Postman requests match declared routes; Postman test scripts pass node --check.
+PASS — Composer lock content hash independently recalculated and locked JWT v7.3.1 confirmed without changing package versions. This is not a Composer install/validate result.
+
+No PHP runtime, Flutter runtime, external service or device test has been executed.

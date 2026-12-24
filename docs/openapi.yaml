@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: Nepal Fantasy Mobile API
+  version: 0.3.0
+  description: Phase 3 draft. Squad persistence is intentionally disabled until approved rules and Phase 4. Prices are decimal strings in the configured fantasy unit. No wagering or payments.
+servers:
+  - url: https://api.example.invalid/api/v1
+    description: Replace with the authorized HTTPS deployment URL
+  - url: http://localhost:8000/api/v1
+    description: Local development only
+security:
+  - bearerAuth: []
+paths:
+  /auth/google:
+    post:
+      operationId: googleLogin
+      summary: Verify Google ID token and issue a per-installation mobile token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token, installation_id]
+              properties:
+                id_token: {type: string, maxLength: 10000, description: Google-signed ID token, not an access token}
+                installation_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Mobile session (30 days); replaces only the token for this installation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token_type, access_token, expires_at, user]
+                properties:
+                  token_type: {type: string, enum: [Bearer]}
+                  access_token: {type: string}
+                  expires_at: {type: string, format: date-time}
+                  user:
+                    type: object
+                    required: [id, name, email]
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      email: {type: string, format: email}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: Email conflict or concurrent update}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Mobile OAuth not configured or Google keys unavailable}
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke only the current Sanctum token
+      responses:
+        '204': {description: Revoked; empty response}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /competitions:
+    get:
+      operationId: listCompetitions
+      summary: Browse competitions and available seasons
+      responses:
+        '200':
+          description: Competition list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, seasons]
+                      properties:
+                        id: {type: integer}
+                        name: {type: string}
+                        seasons:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, competition_id, name]
+                            properties:
+                              id: {type: integer}
+                              competition_id: {type: integer}
+                              name: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /gameweeks/current:
+    get:
+      operationId: currentGameweek
+      summary: Nearest future deadline in the selected season (null when none)
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+      responses:
+        '200':
+          description: Upcoming gameweek and fixtures, or data null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: {type: integer}
+                      season_id: {type: integer}
+                      name: {type: string}
+                      deadline: {type: string, format: date-time, example: '2027-01-01T12:15:00+00:00'}
+                      deadline_nepal: {type: string, format: date-time, example: '2027-01-01T18:00:00+05:45'}
+                      fixtures:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: integer}
+                            kickoff: {type: string, format: date-time}
+                            home: {$ref: '#/components/schemas/Club'}
+                            away: {$ref: '#/components/schemas/Club'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /players:
+    get:
+      operationId: listPlayers
+      summary: Search and paginate players scoped to one season
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: position
+          in: query
+          schema: {type: string, enum: [GK, DEF, MID, FWD]}
+        - name: club_id
+          in: query
+          schema: {type: integer}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+        - name: per_page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Player page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Player'
+                  meta:
+                    type: object
+                    required: [current_page, last_page, per_page, total]
+                    properties:
+                      current_page: {type: integer}
+                      last_page: {type: integer}
+                      per_page: {type: integer}
+                      total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /squad:
+    put:
+      operationId: validateSquad
+      summary: Structural checks only; legal squad writes are disabled
+      description: Validates existence, same-season references and unique player IDs. Always returns 503 after structural validation; does not persist anything. Limit 100 is transport safety, not a fantasy roster constraint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [season_id, gameweek_id, player_ids]
+              properties:
+                season_id: {type: integer}
+                gameweek_id: {type: integer}
+                player_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 1
+                  maxItems: 100
+                  items: {type: integer}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Squad submission disabled until rules approved and persistence complete}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  parameters:
+    Season:
+      name: season_id
+      in: query
+      required: true
+      schema: {type: integer}
+  schemas:
+    Club:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+    Player:
+      type: object
+      required: [id, name, position, price, status, club, form]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        position: {type: string, enum: [GK, DEF, MID, FWD]}
+        price: {type: string, example: '4.50'}
+        status: {type: string, enum: [active, injured]}
+        club: {$ref: '#/components/schemas/Club'}
+        form:
+          type: number
+          nullable: true
+          description: Always null until approved scoring data exists
+  responses:
+    Unauthorized:
+      description: Missing, expired, revoked or invalid credential
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+    Validation:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {type: string}
+          example:
+            message: The given data was invalid.
+            errors:
+              season_id: [The selected season id is invalid.]
+    Throttled:
+      description: Rate limit exceeded; retry later
