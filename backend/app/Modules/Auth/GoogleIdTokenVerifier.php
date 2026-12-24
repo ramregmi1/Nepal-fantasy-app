@@ -28,16 +28,23 @@ class GoogleIdTokenVerifier
                 $keys = array_values(array_filter($document['keys'], fn ($key) =>
                     is_array($key) && ($key['kty'] ?? null) === 'RSA'
                     && ($key['alg'] ?? 'RS256') === 'RS256'
-                    && is_string($key['kid'] ?? null)
+                    && ($key['use'] ?? 'sig') === 'sig'
+                    && is_string($key['kid'] ?? null) && $key['kid'] !== ''
+                    && is_string($key['n'] ?? null) && $key['n'] !== ''
+                    && is_string($key['e'] ?? null) && $key['e'] !== ''
                 ));
                 if ($keys === []) {
                     throw new \UnexpectedValueException('No usable Google keys.');
                 }
 
-                return ['keys' => $keys];
+                // Do not cache a provider document that the verifier cannot use.
+                $keySet = ['keys' => $keys];
+                JWK::parseKeySet($keySet, 'RS256');
+
+                return $keySet;
             });
             $keys = JWK::parseKeySet($jwks, 'RS256');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             throw new HttpException(503, 'Google sign-in verification is temporarily unavailable.');
         }
 
