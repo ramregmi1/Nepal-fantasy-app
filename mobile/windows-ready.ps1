@@ -17,6 +17,8 @@ function Invoke-FlutterStep {
     if ($LASTEXITCODE -ne 0) { throw "Flutter $($Arguments[0]) failed. See output above." }
 }
 
+. (Join-Path $PSScriptRoot 'windows-host-api.ps1')
+
 function Test-HostApi {
     Add-Type -AssemblyName System.Net.Http
     $handler = New-Object System.Net.Http.HttpClientHandler
@@ -27,13 +29,15 @@ function Test-HostApi {
         $client.Timeout = [TimeSpan]::FromSeconds(5)
         $client.DefaultRequestHeaders.Accept.ParseAdd('application/json')
         $response = $client.GetAsync('http://127.0.0.1:8000/api/v1/competitions').GetAwaiter().GetResult()
-        if ([int]$response.StatusCode -ne 401 -or
-            !$response.Content.Headers.ContentType -or
-            $response.Content.Headers.ContentType.MediaType -ne 'application/json') {
-            throw 'Unexpected response'
+        try {
+            $mediaType = if ($response.Content.Headers.ContentType) { $response.Content.Headers.ContentType.MediaType } else { '' }
+            $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            Assert-HostApiResponse -Status ([int]$response.StatusCode) -MediaType $mediaType -Body $body
+        } finally {
+            $response.Dispose()
         }
     } catch {
-        throw 'Expected JSON 401 from the protected competitions route on 127.0.0.1:8000. Check Laravel with Account 1.'
+        throw 'Expected JSON 401 from the protected competitions route on 127.0.0.1:8000. Check the local Laravel backend.'
     } finally {
         $client.Dispose()
     }
@@ -68,6 +72,7 @@ try {
         Invoke-FlutterStep @('pub','get','--enforce-lockfile')
         Invoke-FlutterStep @('analyze','--no-pub','--no-fatal-infos')
         Invoke-FlutterStep @('test','--no-pub')
+        & (Join-Path $PSScriptRoot 'test/windows-host-api-test.ps1')
         Write-Host 'Local checks complete. Review the Android toolchain section of doctor before building.'
         return
     }

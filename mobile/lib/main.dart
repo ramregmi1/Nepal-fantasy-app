@@ -50,7 +50,9 @@ class NepalFantasyApp extends StatelessWidget {
 }
 
 class SessionGate extends StatefulWidget {
-  const SessionGate({super.key});
+  const SessionGate({super.key, this.readStoredToken});
+  // Narrow test seam for delayed or failed secure-storage restoration.
+  final Future<String?> Function()? readStoredToken;
   @override
   State<SessionGate> createState() => _SessionGateState();
 }
@@ -74,7 +76,7 @@ class _SessionGateState extends State<SessionGate> {
     setState(() { booting = true; message = null; });
     try {
       final client = api ??= FantasyApi(baseUrl: apiBaseUrl);
-      client.token = await storage.read(key: tokenKey);
+      client.token = await (widget.readStoredToken?.call() ?? storage.read(key: tokenKey));
     } on ArgumentError {
       message = 'Check API_BASE_URL and rebuild with a valid API address.';
     } on FormatException {
@@ -89,13 +91,13 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> signIn() async {
-    if (busy) return;
-    if (api == null) {
-      await restore();
-      if (api == null || !mounted) return;
-    }
+    if (busy || booting || !mounted) return;
+    // Claim the sign-in operation before any await, including restore().
     setState(() { busy = true; message = null; });
     try {
+      if (api == null) await restore();
+      final client = api;
+      if (client == null || !mounted || client.token != null) return;
       GoogleSignInAccount? account;
       String? idToken;
       try {
@@ -118,13 +120,13 @@ class _SessionGateState extends State<SessionGate> {
         installation = const Uuid().v4();
         await storage.write(key: installationKey, value: installation);
       }
-      final value = await api!.signIn(idToken, installation);
-      api!.token = value;
+      final value = await client.signIn(idToken, installation);
+      client.token = value;
       try {
         await storage.write(key: tokenKey, value: value);
       } catch (_) {
-        try { await api!.logout(); } catch (_) {}
-        api!.token = null;
+        try { await client.logout(); } catch (_) {}
+        client.token = null;
         throw const ApiFailure(0, 'Unable to store your session securely.');
       }
     } on ApiFailure catch (e) {
