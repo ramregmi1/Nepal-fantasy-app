@@ -69,6 +69,49 @@ it('verifies signed Google claims, reuses the subject, rotates only one device a
     $this->assertDatabaseCount('personal_access_tokens', 1);
 });
 
+it('replays the same ordered sign-in without rotating and rejects stale or revoked attempts', function () {
+    $pem = mobileKey();
+    $firstBody = mobileLoginBody($pem) + [
+        'login_attempt' => 1, 'login_nonce' => '11111111-1111-4111-8111-111111111111',
+    ];
+    $first = $this->postJson('/api/v1/auth/google', $firstBody)->assertOk()->json('access_token');
+    $replay = $this->postJson('/api/v1/auth/google', $firstBody)->assertOk()->json('access_token');
+    expect($replay)->toBe($first);
+    $this->assertDatabaseCount('personal_access_tokens', 1);
+    $this->postJson('/api/v1/auth/google', array_replace($firstBody, [
+        'login_nonce' => '22222222-2222-4222-8222-222222222222',
+    ]))->assertConflict();
+
+    $newBody = array_replace($firstBody, [
+        'login_attempt' => 2, 'login_nonce' => '22222222-2222-4222-8222-222222222222',
+    ]);
+    $new = $this->postJson('/api/v1/auth/google', $newBody)->assertOk()->json('access_token');
+    expect($new)->not->toBe($first);
+    $this->postJson('/api/v1/auth/google', $firstBody)->assertConflict();
+    $this->postJson('/api/v1/auth/google', mobileLoginBody($pem))->assertConflict();
+    Auth::forgetGuards();
+    $this->withToken($first)->getJson('/api/v1/competitions')->assertUnauthorized();
+    Auth::forgetGuards();
+    $this->withToken($new)->getJson('/api/v1/competitions')->assertOk();
+    Auth::forgetGuards();
+    $this->withToken($new)->postJson('/api/v1/auth/logout')->assertNoContent();
+    Auth::forgetGuards();
+    $this->postJson('/api/v1/auth/google', $newBody)->assertConflict();
+    $this->assertDatabaseCount('personal_access_tokens', 0);
+});
+
+it('requires the attempt and nonce together and rejects invalid bounds', function () {
+    $pem = mobileKey();
+    foreach ([
+        ['login_attempt' => 1],
+        ['login_nonce' => '11111111-1111-4111-8111-111111111111'],
+        ['login_attempt' => 0, 'login_nonce' => '11111111-1111-4111-8111-111111111111'],
+    ] as $bad) {
+        $this->postJson('/api/v1/auth/google', mobileLoginBody($pem) + $bad)->assertUnprocessable();
+    }
+    $this->assertDatabaseCount('personal_access_tokens', 0);
+});
+
 it('rejects signed tokens with unacceptable claims', function (array $claims) {
     $pem = mobileKey();
     $this->postJson('/api/v1/auth/google', mobileLoginBody($pem, $claims))->assertUnauthorized();

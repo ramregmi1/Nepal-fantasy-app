@@ -12,6 +12,7 @@ const green = Color(0xff087f65);
 const background = Color(0xfff2f6f4);
 const tokenKey = 'mobile_token_v1';
 const installationKey = 'installation_uuid_v1';
+const loginAttemptKey = 'mobile_login_attempt_v1';
 
 // Phase 3 schedules are modern Nepal time (UTC+05:45), regardless of phone zone.
 String nepalTime(Object? timestamp) {
@@ -120,7 +121,18 @@ class _SessionGateState extends State<SessionGate> {
         installation = const Uuid().v4();
         await storage.write(key: installationKey, value: installation);
       }
-      final value = await client.signIn(idToken, installation);
+      final savedAttempt = await storage.read(key: loginAttemptKey);
+      final previous = savedAttempt == null ? 0 : int.tryParse(savedAttempt);
+      if (previous == null || previous < 0 || previous >= 2147483647) {
+        throw const ApiFailure(0, 'Unable to read sign-in attempt state. Contact support.');
+      }
+      final attempt = previous + 1;
+      await storage.write(key: loginAttemptKey, value: '$attempt');
+      final value = await client.signIn(idToken, installation,
+          attempt: attempt, nonce: const Uuid().v4(), onSlow: () {
+        if (mounted) setState(() => message = 'Sign-in is taking longer than expected. Retrying safely…');
+      });
+      message = null;
       client.token = value;
       try {
         await storage.write(key: tokenKey, value: value);

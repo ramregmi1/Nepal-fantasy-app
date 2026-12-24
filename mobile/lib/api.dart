@@ -88,27 +88,61 @@ class FantasyApi {
     }
   }
 
-  Future<String> signIn(String idToken, String installationId) async {
+  Future<String> signIn(String idToken, String installationId,
+      {required int attempt, required String nonce, VoidCallback? onSlow}) async {
     if (_exchangePending) {
-      throw const ApiFailure(0, 'A previous sign-in is still finishing. Wait a moment and retry.');
+      throw const ApiFailure(0, 'A sign-in is already in progress.');
     }
-    // The UI timeout does not cancel the server-side token replacement.
-    // Keep the guard until the underlying response actually settles.
     _exchangePending = true;
-    final exchange = _request('POST', 'auth/google',
-        body: {'id_token': idToken, 'installation_id': installationId},
-        enforceTimeout: false).whenComplete(() { _exchangePending = false; });
-    final Map<String, dynamic> data;
+    final result = Completer<String>();
+    var retried = false;
+    var failures = 0;
+    final body = {
+      'id_token': idToken,
+      'installation_id': installationId,
+      'login_attempt': attempt,
+      'login_nonce': nonce,
+    };
+
+    // Both requests carry the same attempt. The server replays the same token
+    // instead of rotating it, and rejects older attempts after a newer login.
+    Future<void> exchange() async {
+      try {
+        final data = await _request('POST', 'auth/google',
+            body: body, enforceTimeout: false);
+        final value = data['access_token'];
+        if (value is! String || value.isEmpty) {
+          throw const ApiFailure(0, 'The server did not return a session.');
+        }
+        if (!result.isCompleted) result.complete(value);
+      } on ApiFailure catch (e) {
+        failures++;
+        if (!result.isCompleted && (!retried || failures >= 2)) {
+          result.completeError(e);
+        }
+      }
+    }
+
+    final slow = Timer(_requestTimeout, () {
+      if (result.isCompleted) return;
+      retried = true;
+      onSlow?.call();
+      unawaited(exchange());
+    });
+    final hard = Timer(Duration(milliseconds: _requestTimeout.inMilliseconds * 4), () {
+      if (!result.isCompleted) {
+        result.completeError(const ApiFailure(0,
+            'The sign-in request timed out. Check connectivity and retry.'));
+      }
+    });
+    unawaited(exchange());
     try {
-      data = await exchange.timeout(_requestTimeout);
-    } on TimeoutException {
-      throw const ApiFailure(0, 'The sign-in request timed out. Wait for it to finish before retrying.');
+      return await result.future;
+    } finally {
+      slow.cancel();
+      hard.cancel();
+      _exchangePending = false;
     }
-    final value = data['access_token'];
-    if (value is! String || value.isEmpty) {
-      throw const ApiFailure(0, 'The server did not return a session.');
-    }
-    return value;
   }
 
   Future<void> logout() async {

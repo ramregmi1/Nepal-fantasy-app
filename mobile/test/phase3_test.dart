@@ -44,7 +44,8 @@ void main() {
             : http.Response('', 204);
       });
       const installation = '00000000-0000-4000-8000-000000000001';
-      api.token = await api.signIn('synthetic-id', installation);
+      api.token = await api.signIn('synthetic-id', installation,
+          attempt: 1, nonce: 'synthetic-nonce');
       await api.logout();
       expect(requests.map((r) => r.method), ['POST', 'POST']);
       expect(requests.first.url.path, '/api/v1/auth/google');
@@ -52,6 +53,8 @@ void main() {
       expect(jsonDecode(requests.first.body), {
         'id_token': 'synthetic-id',
         'installation_id': installation,
+        'login_attempt': 1,
+        'login_nonce': 'synthetic-nonce',
       });
       expect(requests.last.url.path, '/api/v1/auth/logout');
       expect(
