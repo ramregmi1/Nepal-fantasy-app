@@ -41,6 +41,11 @@ class FootballController extends Controller
 
     public function save(Request $r, string $table, ?int $id = null)
     {
+        return DB::transaction(fn () => $this->saveRecord($r, $table, $id));
+    }
+
+    private function saveRecord(Request $r, string $table, ?int $id): array
+    {
         $old = $id ? DB::table($table)->find($id) : null;
         abort_if($id !== null && ! $old, 404);
         $rules = [];
@@ -49,6 +54,15 @@ class FootballController extends Controller
             $key = $table == 'seasons' ? 'competition_id' : 'season_id';
             $parent = $table == 'seasons' ? 'competitions' : 'seasons';
             $scope = $r->validate([$key => ['required', 'integer', "exists:$parent,id", ...($old ? [Rule::in([$old->$key])] : [])]]);
+        }
+        // Use the same parent/season lock as the roster importer and synthetic seed.
+        if ($table === 'competitions' && $id !== null) {
+            DB::table('competitions')->where('id', $id)->lockForUpdate()->first();
+        } elseif ($table === 'seasons') {
+            DB::table('competitions')->where('id', $scope['competition_id'])->lockForUpdate()->first();
+            if ($id !== null) DB::table('seasons')->where('id', $id)->lockForUpdate()->first();
+        } elseif ($table !== 'competitions') {
+            DB::table('seasons')->where('id', $scope['season_id'])->lockForUpdate()->first();
         }
         $unique = fn ($field) => Rule::unique($table, $field)->where(fn ($q) => $q->where($scope))->ignore($id);
         if ($table != 'fixtures') {

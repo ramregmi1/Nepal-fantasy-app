@@ -11,13 +11,18 @@ class MobileFootballController extends Controller
 {
     public function competitions()
     {
-        $seasons = DB::table('seasons')->orderBy('id')->get(['id', 'competition_id', 'name'])->groupBy('competition_id');
-        $competitions = DB::table('competitions')->orderBy('name')->orderBy('id')->get(['id', 'name'])
-            ->map(fn ($competition) => [
-                'id' => $competition->id,
-                'name' => $competition->name,
-                'seasons' => $seasons->get($competition->id, collect())->values(),
-            ]);
+        // One statement, so a concurrently committed competition cannot appear
+        // without the season created in the same transaction.
+        $rows = DB::table('competitions as c')->leftJoin('seasons as s', 's.competition_id', '=', 'c.id')
+            ->orderBy('c.name')->orderBy('c.id')->orderBy('s.id')
+            ->get(['c.id as competition_id', 'c.name as competition_name', 's.id as season_id', 's.name as season_name']);
+        $competitions = $rows->groupBy('competition_id')->values()->map(fn ($group) => [
+            'id' => $group->first()->competition_id,
+            'name' => $group->first()->competition_name,
+            'seasons' => $group->whereNotNull('season_id')->map(fn ($row) => [
+                'id' => $row->season_id, 'competition_id' => $row->competition_id, 'name' => $row->season_name,
+            ])->values(),
+        ]);
 
         return response()->json(['data' => $competitions]);
     }
