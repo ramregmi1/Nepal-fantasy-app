@@ -16,3 +16,5 @@
 Engineering choices introduced in Phase 3 pending owner review: one per-installation mobile token with 30-day expiry; nearest strictly future deadline defines current selection; pagination default 25/max 100; no scoring form until data exists; Android package ID approved 24 Dec 2026; pinned Flutter/OAuth dependencies. These are technical implementation choices, not final product rules.
 
 Owner selected local development first and a new Google Cloud project for OAuth. See docs/PHASE3-GOOGLE-OAUTH-SETUP.md. Actual Google clients and live credentials are still pending.
+
+Update 24 Dec 2026: Issue #7 records core owner-approved choices and owner-delegated defaults in docs/PHASE4-RULES.md, including selection, budget, captain, bench, transfers, prices and locking. This supersedes the two product-rule BLOCKED rows above; implementation and gate clearance remain pending. Actual competition/roster, physical device evidence, full scoring section 4.1 and legal L1–L7 remain open. Synthetic data is local-only.

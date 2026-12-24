@@ -72,3 +72,9 @@ Phase 3 remains on hold pending device and staging evidence, roster reconciliati
 ## Account 1 — local OAuth setup
 
 Owner selected local-first development, a new Google Cloud project and approved com.nepalfantasy.nepal_fantasy. Follow docs/PHASE3-GOOGLE-OAUTH-SETUP.md on feature/phase3-google-oauth-setup. The read-only oauth:check command checks configuration without printing credentials. New automated checks are pending hosted CI. Account 2 owns Android signing fingerprint, emulator and later physical HTTPS staging evidence; coordinate shared docs before editing. Google Cloud registration, live OAuth, real roster and rule approval remain pending.
+
+## Phase 4 requirements preparation — 24 Dec 2026 (Account 1)
+
+Owner approved the core squad choices and delegated remaining defaults to published fantasy football rules in Issue #7. See docs/PHASE4-RULES.md and docs/phase4-synthetic-roster.csv on feature/phase4-rules-and-test-roster. The fixture contains 36 fictional players across four synthetic clubs, with all four positions and half-credit prices; no real data. Rules and data only; no squad writes enabled. Static fixture structure checked; actual CSV import, application tests and hosted CI not yet verified for this branch.
+
+Gate review: PR #6 remains open (mobile review follow-ups); user showed an emulator authenticated browsing view with no competitions. Physical phone/staging, live staff sign-in and actual source roster reconciliation remain unverified. Phase 3 gate HOLD. Account 2: complete PR #6 and browse the imported synthetic roster locally. Account 1: verify local staff sign-in and import, then reconcile approved real competition data. After gate clearance, build Laravel Phase 4 and coordinate the API with Account 2. Phase 5 scoring and legal inputs remain open.
