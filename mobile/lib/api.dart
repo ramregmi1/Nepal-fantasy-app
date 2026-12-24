@@ -58,11 +58,13 @@ class FantasyApi {
           _ => 'Something went wrong. Please retry.',
         });
       }
-      final result = jsonDecode(response.body);
+      final result = jsonDecode(utf8.decode(response.bodyBytes));
       if (result is! Map<String, dynamic>) {
         throw const ApiFailure(0, 'Unexpected server response.');
       }
       return result;
+    } on FormatException {
+      throw const ApiFailure(0, 'Unexpected server response.');
     } on ApiFailure {
       rethrow;
     } catch (_) {

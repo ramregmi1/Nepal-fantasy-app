@@ -67,3 +67,12 @@ PASS — hosted backend baseline CI: [job 159224895611](https://github.com/ramre
 Backend follow-up on feature/phase3-backend-verification: tightened mobile-token namespace/explicit ability checks and Google JWKS failure/cache handling; added regression tests and explicitly separated PostgreSQL and SQLite in CI. PASS — [updated backend job 159226088505](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521479868/job/159226088505): Composer, Vite, migrations, PostgreSQL 30 tests / 200 assertions and SQLite 30 tests / 200 assertions. See docs/PHASE3-BACKEND-VERIFICATION.md for full evidence and handoff. API shape and mobile source remain unchanged.
 
 Gate remains HOLD: real Google sign-in/Android device, approved competition data and squad rules are still blocked. Squad persistence remains disabled. Do not advance to Phase 4.
+
+### Phase 3 Flutter verification — feature/phase3-flutter-verification
+
+- PASS — initial mobile [Actions run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521693204) at 3b7c15a completed Flutter analysis, tests and Android debug APK compilation. This is separate from device sign-in.
+- PASS — generated the provisional Android project with Flutter 3.29.3 / Dart 3.7.2, locked dependencies and reran bash bootstrap-android.sh with --enforce-lockfile. Android NDK 27.0.12077973 matches the version requested in the baseline log. No Google configuration or signing keys are included.
+- Mobile changes cover Unicode player data, Nepal fixture times, search limits and pagination retry. See mobile/test/phase3_test.dart and the mobile README device checklist. No backend or OpenAPI edits.
+- HOLD — local flutter doctor -v found no Android SDK or Android device. Use hosted CI for the debug APK. Live Google and staging verification, roster reconciliation and business approvals remain pending. Stay in Phase 3.
+- PASS locally — flutter analyze --no-fatal-infos reported no issues. flutter test --no-pub --reporter expanded passed all 8 tests without hit-test warnings after targeting the season dropdown directly. The Flutter tests use synthetic responses and do not verify the live backend.
+- PASS — [Android scaffold CI](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) at af7ae5b installed NDK 27.0.12077973 and built the debug APK without the previous NDK mismatch warning.

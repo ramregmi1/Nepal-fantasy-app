@@ -30,7 +30,7 @@ void main() {
     }));
     await tester.pumpWidget(MaterialApp(home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose a season'));
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test League · 2027').last);
     await tester.pumpAndSettle();
