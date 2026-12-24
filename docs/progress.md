@@ -105,3 +105,9 @@ HOLD — see docs/HANDOFF.md for the remaining live OAuth, staging, physical dev
 - PASS — flutter test --no-pub --reporter expanded passed 9 tests. mobile/test/phase3_test.dart exercises search recovery and a 320 × 700 logical-pixel schedule using synthetic data.
 - BLOCKED — flutter devices detected only Linux. The physical Android steps in mobile/README.md require an attached phone and approved staging OAuth configuration.
 - PASS — local analysis reported no issues. [UI verification](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51525119265) passed at 512cbb3, including the Android debug APK. The mobile guide now reflects the approved package in PR #5.
+
+## Phase 4 requirements preparation — 24 Dec 2026 (Account 1)
+
+Owner approved the core squad choices and delegated remaining defaults to published fantasy football rules in Issue #7. See docs/PHASE4-RULES.md and docs/phase4-synthetic-roster.csv on feature/phase4-rules-and-test-roster. The fixture contains 36 fictional players across four synthetic clubs, with all four positions and half-credit prices; no real data. Rules and data only; no squad writes enabled. Static fixture structure checked; actual CSV import, application tests and hosted CI not yet verified for this branch.
+
+Gate review: PR #6 remains open (mobile review follow-ups); user showed an emulator authenticated browsing view with no competitions. Physical phone/staging, live staff sign-in and actual source roster reconciliation remain unverified. Phase 3 gate HOLD. Account 2: complete PR #6 and browse the imported synthetic roster locally. Account 1: verify local staff sign-in and import, then reconcile approved real competition data. After gate clearance, build Laravel Phase 4 and coordinate the API with Account 2. Phase 5 scoring and legal inputs remain open.
