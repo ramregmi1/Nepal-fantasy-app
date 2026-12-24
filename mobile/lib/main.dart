@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter/services.dart';
 import 'api.dart';
+import 'mobile_config.dart';
 
 const ink = Color(0xff092d2c);
 const green = Color(0xff087f65);
@@ -54,9 +56,6 @@ class SessionGate extends StatefulWidget {
 }
 
 class _SessionGateState extends State<SessionGate> {
-  static const baseUrl = String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://10.0.2.2:8000/api/v1');
-  static const googleClient = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
   final storage = const FlutterSecureStorage(
       aOptions: AndroidOptions(encryptedSharedPreferences: true));
   FantasyApi? api;
@@ -74,10 +73,16 @@ class _SessionGateState extends State<SessionGate> {
   Future<void> restore() async {
     setState(() { booting = true; message = null; });
     try {
-      final client = api ??= FantasyApi(baseUrl: baseUrl);
+      final client = api ??= FantasyApi(baseUrl: apiBaseUrl);
       client.token = await storage.read(key: tokenKey);
+    } on ArgumentError {
+      message = 'Check API_BASE_URL and rebuild with a valid API address.';
+    } on FormatException {
+      message = 'Check API_BASE_URL and rebuild with a valid API address.';
     } catch (_) {
-      message = 'Unable to initialize secure storage or API configuration.';
+      api?.close();
+      api = null;
+      message = 'Unable to read secure storage. Please retry.';
     } finally {
       if (mounted) setState(() => booting = false);
     }
@@ -89,16 +94,22 @@ class _SessionGateState extends State<SessionGate> {
       await restore();
       if (api == null || !mounted) return;
     }
-    if (googleClient.isEmpty) {
-      setState(() => message = 'Google sign-in is not configured for this build.');
-      return;
-    }
     setState(() { busy = true; message = null; });
     try {
-      google ??= GoogleSignIn(serverClientId: googleClient, scopes: ['email']);
-      final account = await google!.signIn();
-      if (account == null) return;
-      final idToken = (await account.authentication).idToken;
+      GoogleSignInAccount? account;
+      String? idToken;
+      try {
+        google ??= createGoogleSignIn();
+        account = await google!.signIn();
+        if (account == null) return;
+        idToken = (await account.authentication).idToken;
+      } on FormatException {
+        message = 'Set GOOGLE_SERVER_CLIENT_ID to the Mobile Server Web client ID and rebuild.';
+        return;
+      } on PlatformException catch (e) {
+        message = googleFailureMessage(e.code);
+        return;
+      }
       if (idToken == null || idToken.isEmpty) {
         throw const ApiFailure(0, 'Google did not return an ID token. Check OAuth setup.');
       }
@@ -140,7 +151,7 @@ class _SessionGateState extends State<SessionGate> {
       await storage.delete(key: tokenKey);
       api!.token = null;
       try {
-        await (google ??= GoogleSignIn(serverClientId: googleClient)).signOut();
+        await (google ??= createGoogleSignIn()).signOut();
       } catch (_) {} // Local/API sessions are already revoked.
       if (expired) message = 'Session expired. Please sign in again.';
     } on ApiFailure catch (e) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -14,7 +15,8 @@ class FantasyApi {
       : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
         _client = client ?? http.Client() {
     final uri = Uri.parse(_baseUrl);
-    if (uri.host.isEmpty ||
+    if (!uri.path.endsWith('/api/v1') ||
+        uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment ||
@@ -45,7 +47,10 @@ class FantasyApi {
           .send(request)
           .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 15));
-      if (response.statusCode == 204) return {};
+      if (response.statusCode == 204 && path == 'auth/logout') return {};
+      if (response.statusCode == 404 && kDebugMode) {
+        throw const ApiFailure(404, 'API route not found. Check the /api/v1 URL and Laravel routes.');
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         // Never display raw server/debug responses, credentials or stack traces.
         final code = response.statusCode;
@@ -54,6 +59,7 @@ class FantasyApi {
           409 => 'Account conflict. Contact support or try again.',
           422 => 'Some information is invalid. Check your selection.',
           429 => 'Too many requests. Wait a moment and retry.',
+          503 when path == 'auth/google' => 'Sign-in service unavailable. Retry later or ask the backend team to check mobile OAuth.',
           503 => 'This service is temporarily unavailable.',
           _ => 'Something went wrong. Please retry.',
         });
@@ -63,11 +69,16 @@ class FantasyApi {
         throw const ApiFailure(0, 'Unexpected server response.');
       }
       return result;
+    } on TimeoutException {
+      throw const ApiFailure(0, 'The request timed out. Check connectivity and retry.');
     } on FormatException {
       throw const ApiFailure(0, 'Unexpected server response.');
     } on ApiFailure {
       rethrow;
     } catch (_) {
+      if (kDebugMode && Uri.parse(_baseUrl).host == '10.0.2.2') {
+        throw const ApiFailure(0, 'Cannot reach Laravel. Check port 8000 on the emulator host and retry.');
+      }
       throw const ApiFailure(0, 'Unable to connect. Check your internet and retry.');
     }
   }
