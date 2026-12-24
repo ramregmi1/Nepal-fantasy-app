@@ -4,7 +4,7 @@
 
 The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1/Nepal-fantasy-app) is the shared source of truth; the owner approved public development. The original Phase 3 checkpoint was published to main at commit 9d31cb217c3334421a4647c9cf558ad220141c3b. Both feature branches were created from develop.
 
-- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke (PR #2)
+- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke (PR #2 merged at 546fb3c)
 - Flutter/UI branch: feature/phase3-flutter-verification (PR #3 merged into develop)
 - Integration branch: develop; main retains the reviewed baseline.
 - Branch protection is not configured: collaborators must avoid direct main/develop pushes and review pull requests.
@@ -45,17 +45,24 @@ The original checkpoint patch is retained for offline recovery only; do not appl
 
 1. Backend PR #1 merged into develop. Its verification record is in docs/PHASE3-BACKEND-VERIFICATION.md.
 2. Flutter PR #3 merged into develop. The [Android job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) built the checked-in scaffold using NDK 27.0.12077973.
-3. Synthetic HTTP/Postman smoke previously passed 14 requests / 17 assertions (see docs/PHASE3-HTTP-SMOKE.md). Recheck CI for the concurrent-run and gameweek-selection improvements. Run Postman with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
-4. Provide hosted CI evidence, actual roster reconciliation and human rule approvals.
+3. The [develop HTTP smoke job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51524597653/job/159236152377) passed both concurrent synthetic runs with 14 requests and 17 assertions each, including gameweek selection. Run Postman with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
+4. Reconcile the approved roster and record human rule approvals.
 5. Review the phase gate. Do not implement Phase 4 while the squad rules are missing.
 
 ## Flutter verification handoff — feature/phase3-flutter-verification → develop
 
-Use the existing Git checkout. The earlier ZIP import instructions are historical. No backend or OpenAPI changes are needed for this branch.
+The Flutter branch fast-forwarded through the [PR #3 merge](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) to develop at 546fb3c. The mobile tree and docs/openapi.yaml match the verified PR head 025d51f.
 
-- Baseline [mobile CI](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521105905/job/159224895889) passed, including the debug APK. The build warned that secure storage, Google sign-in and path provider require NDK 27.0.12077973 instead of the default 26.3.11579264.
-- [First Flutter update](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521693204/job/159226775281) passed analysis, tests and APK compilation at 3b7c15a. Consult the PR checks for subsequent changes.
-- mobile/lib/api.dart and main.dart preserve Unicode names, show NPT kickoff and deadline times, limit search to the API length and retry the failed player page. mobile/test/phase3_test.dart uses synthetic data. A mocked 401 only verifies callback dispatch, not real device logout.
-- Next owner task: confirm the provisional app ID and register signing fingerprints and approved OAuth clients. Engineering should follow mobile/README.md on two installations against approved staging and record redacted evidence. Check server revocation and the Postman collection with the backend engineer.
-- HOLD for physical Google sign-in, real roster browsing, earlier external checks and approved rules. No Phase 4 work.
-- Local Flutter 3.29.3 analysis found no issues and all 8 tests passed. The Android scaffold and pubspec.lock are tracked. Use [PR #3](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) for the final hosted build evidence; PR #3 has been merged into develop.
+### Verified
+
+- The [post-merge Android job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51523913636/job/159233929252) passed dependency resolution, analysis, tests, bootstrap and debug APK compilation. The checked-in Android project uses NDK 27.0.12077973. Keep pubspec.lock under version control.
+- From mobile/ with Flutter 3.29.3, run bash bootstrap-android.sh, then flutter analyze --no-pub --no-fatal-infos and flutter test --no-pub --reporter expanded. The sync rerun found no analyzer issues and passed all eight tests.
+- Synthetic tests cover the sign-in payload, unauthorized callback, Nepal date rollover, Unicode names, search filters and pagination retry. The HTTP smoke tests exercise the API separately.
+
+### Device verification still required
+
+1. The owner confirms the provisional Android application ID and approved OAuth clients. Register the relevant signing fingerprints and configure staging privately.
+2. Follow the [physical Android checklist](../mobile/README.md#physical-android-verification-record) on two installations. Verify Google login, session restoration, real roster browsing, Nepal times and logout isolation against staging.
+3. Record the commit, Android version, build type and redacted outcomes in the PR. Keep tokens, signing material and personal data out of evidence.
+
+Phase 3 remains on hold pending device and staging evidence, roster reconciliation and approved rules. Squad persistence stays disabled.

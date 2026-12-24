@@ -84,3 +84,11 @@ PASS — backend PR #1 merged into develop at a8e03350f6e3d0cd3ef372b11814410661
 The live Google login Postman collection still needs approved test OAuth and approved data. Flutter PR #3 is merged into develop; PR #2 integrates its changes and preserves both handoffs. Full Phase 3 gate remains HOLD pending real phone/OAuth, real competition data and approved rules.
 
 PR #2 review follow-up: select an OS-assigned loopback port per run, launch the directly managed PHP process, verify server startup ownership, report startup logs on failure, and seed competing past/future gameweeks. Hosted CI will exercise two concurrent isolated runners. The prior smoke pass is not evidence of the updated runner until the new checks complete.
+
+### Phase 3 mobile synchronization — feature/phase3-flutter-verification
+
+Fast-forwarded through PR #3 and PR #2 to develop at 546fb3c. The original Flutter commits remain in history. No changes to mobile source, backend or docs/openapi.yaml in this follow-up.
+
+PASS — flutter test --no-pub --reporter expanded (8 tests), flutter analyze --no-pub --no-fatal-infos (no issues), [post-merge Android build](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51523913636/job/159233929252), [two concurrent synthetic HTTP runs](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51524597653/job/159236152377) (14 requests and 17 assertions per run, zero failures). These results supersede the earlier pending synthetic checks.
+
+HOLD — see docs/HANDOFF.md for the remaining live OAuth, staging, physical device and product inputs. No Phase 4 work.
