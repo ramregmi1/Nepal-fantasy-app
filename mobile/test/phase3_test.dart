@@ -65,6 +65,27 @@ void main() {
     },
   );
 
+  testWidgets('empty competition state can refresh after population', (tester) async {
+    var calls = 0;
+    final api = testApi((request) async {
+      calls++;
+      return jsonResponse({'data': calls == 1 ? [] : [
+        {'id': 1, 'name': 'Synthetic League', 'seasons': [
+          {'id': 2, 'competition_id': 1, 'name': 'Synthetic Season'}
+        ]}
+      ]});
+    });
+    await tester.pumpWidget(MaterialApp(home: BrowsePage(
+      api: api, onExpired: () {}, onLogout: () {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('No competitions are available yet.'), findsOneWidget);
+    await tester.tap(find.text('Refresh competitions'));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.byType(DropdownButtonFormField<int>), findsOneWidget);
+  });
+
   testWidgets('a revoked session requests reauthentication', (tester) async {
     var expired = false;
     final api = testApi((_) async => http.Response('private error', 401));

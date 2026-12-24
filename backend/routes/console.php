@@ -113,3 +113,35 @@ Artisan::command('oauth:check {--target=both : staff, mobile, or both} {--stagin
 
     return 0;
 })->purpose('Check effective staff and mobile Google OAuth configuration without revealing credentials');
+
+Artisan::command('football:seed-synthetic {--proof= : One-time local database challenge} {--confirm : Explicitly allow the local synthetic import}', function () {
+    if (! $this->option('confirm')) {
+        $this->error('This command writes fictional football data. Pass --confirm to proceed.');
+        return 1;
+    }
+
+    try {
+        $result = app(\App\Modules\Football\SyntheticCompetition::class)->seed((string) $this->option('proof'));
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        foreach ($e->errors() as $messages) foreach ($messages as $message) $this->error($message);
+        return 1;
+    } catch (\DomainException $e) {
+        $this->error($e->getMessage());
+        return 1;
+    } catch (\Throwable $e) {
+        // Log diagnostic type and code without SQL bindings, tokens or configuration.
+        \Illuminate\Support\Facades\Log::error('Synthetic seed failed', ['exception_type' => get_class($e), 'code' => $e->getCode()]);
+        $this->error('Synthetic import failed; verify migrations and local database connectivity. No partial writes retained.');
+        return 1;
+    }
+
+    $this->info('SYNTHETIC local competition ready.');
+    $this->line("Season ID: {$result['season_id']}");
+    $this->line("Clubs: {$result['clubs']}; players: {$result['players']}; fixtures: {$result['fixtures']}");
+    $this->line("Gameweek 1 deadline: {$result['deadline_nepal']} NPT");
+    if ($result['expired']) {
+        $this->warn('Original test deadline has passed. Create an additional synthetic gameweek in the dashboard; no deadline was moved.');
+    }
+
+    return 0;
+})->purpose('Load the checked-in fictional competition for local browsing only');

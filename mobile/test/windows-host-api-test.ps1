@@ -19,3 +19,12 @@ foreach ($case in @(
     if (!$rejected) { throw 'Invalid host response accepted.' }
 }
 Write-Host 'Host API validation: 10 cases passed.'
+
+# Parse the local-only Compose wrapper without running Docker or writing data.
+$tokens = $null
+$parseErrors = $null
+$null = [System.Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $PSScriptRoot '../../scripts/seed-synthetic-local.ps1'),
+    [ref]$tokens, [ref]$parseErrors)
+if ($parseErrors.Count -ne 0) { throw 'Synthetic seed wrapper has PowerShell syntax errors.' }
+Write-Host 'Synthetic seed wrapper syntax checked.'
