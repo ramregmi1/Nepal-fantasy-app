@@ -4,7 +4,7 @@
 
 The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1/Nepal-fantasy-app) is the shared source of truth; the owner approved public development. The original Phase 3 checkpoint was published to main at commit 9d31cb217c3334421a4647c9cf558ad220141c3b. Both feature branches were created from develop.
 
-- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke (PR #2 merged at 546fb3c)
+- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke (PR #2 merged); feature/phase3-google-oauth-setup (PR #5 merged)
 - Flutter/UI branch: feature/phase3-flutter-verification (PR #3 merged into develop)
 - Integration branch: develop; main retains the reviewed baseline.
 - Branch protection is not configured: collaborators must avoid direct main/develop pushes and review pull requests.
@@ -22,7 +22,7 @@ The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1
 
 ## Suggested division for the two accounts
 
-Account 1 (backend/security): reviewed JWT failure handling and tightened mobile token authorization. Expanded PostgreSQL and SQLite CI test steps passed (30 tests / 200 assertions each). Backend PR #1 is merged; review the HTTP smoke follow-up PR #2 and its new CI before merge. See docs/PHASE3-BACKEND-VERIFICATION.md for evidence and remaining checks.
+Account 1 (backend/security): reviewed JWT failure handling and tightened mobile token authorization. Expanded PostgreSQL and SQLite CI test steps passed (30 tests / 200 assertions each). Backend PRs #1 and #2 are merged; Account 1 now owns local OAuth setup and backend preflight. See docs/PHASE3-BACKEND-VERIFICATION.md for evidence and remaining checks.
 
 Account 2 (Flutter/UI): Flutter verification PR #3 is merged; pull the latest develop, register approved OAuth IDs, verify an actual Android device and fix application issues. Restrict changes to mobile/ unless an API change is agreed with Account 1.
 
@@ -51,7 +51,7 @@ The original checkpoint patch is retained for offline recovery only; do not appl
 
 ## Flutter verification handoff — feature/phase3-flutter-verification → develop
 
-The Flutter branch fast-forwarded through the [PR #3 merge](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) to develop at 546fb3c. The mobile tree and docs/openapi.yaml match the verified PR head 025d51f.
+The Flutter branch fast-forwarded through the [PR #3 merge](https://github.com/ramregmi1/Nepal-fantasy-app/pull/3) to develop at 546fb3c. The [UI follow-up](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51525119265) passed at 512cbb3. The branch then incorporated PR #5 at 354e1ba without changing the API contract.
 
 ### Verified
 
@@ -63,8 +63,12 @@ The Flutter branch fast-forwarded through the [PR #3 merge](https://github.com/r
 
 The Cloud device list contained only Linux. The compact layout tests use Flutter widgets and synthetic data. Android hardware verification is still pending.
 
-1. The owner confirms the provisional Android application ID and approved OAuth clients. Register the relevant signing fingerprints and configure staging privately.
+1. Use the approved package com.nepalfantasy.nepal_fantasy. Account 2 obtains the SHA-1 from the test workstation signing report and coordinates registration with the owner. Follow [OAuth setup](PHASE3-GOOGLE-OAUTH-SETUP.md) for local emulator testing before HTTPS staging.
 2. Follow the [physical Android checklist](../mobile/README.md#physical-android-verification-record) on two installations. Verify Google login, session restoration, real roster browsing, Nepal times and logout isolation against staging.
 3. Record the commit, Android version, build type and redacted outcomes in the PR. Keep tokens, signing material and personal data out of evidence.
 
 Phase 3 remains on hold pending device and staging evidence, roster reconciliation and approved rules. Squad persistence stays disabled.
+
+## Account 1 — local OAuth setup
+
+Owner selected local-first development, a new Google Cloud project and approved com.nepalfantasy.nepal_fantasy. Follow docs/PHASE3-GOOGLE-OAUTH-SETUP.md on feature/phase3-google-oauth-setup. The read-only oauth:check command checks configuration without printing credentials. New automated checks are pending hosted CI. Account 2 owns Android signing fingerprint, emulator and later physical HTTPS staging evidence; coordinate shared docs before editing. Google Cloud registration, live OAuth, real roster and rule approval remain pending.

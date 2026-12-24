@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'google' => ['client_id' => env('GOOGLE_CLIENT_ID'), 'client_secret' => env('GOOGLE_CLIENT_SECRET'), 'redirect' => env('APP_URL').'/auth/google/callback', 'mobile_audience' => env('GOOGLE_MOBILE_SERVER_CLIENT_ID'), 'mobile_authorized_parties' => env('GOOGLE_MOBILE_AUTHORIZED_PARTIES', '')],
+    'google' => ['client_id' => env('GOOGLE_CLIENT_ID'), 'client_secret' => env('GOOGLE_CLIENT_SECRET'), 'redirect' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/auth/google/callback', 'mobile_audience' => env('GOOGLE_MOBILE_SERVER_CLIENT_ID'), 'mobile_authorized_parties' => env('GOOGLE_MOBILE_AUTHORIZED_PARTIES', '')],
 
     /*
     |--------------------------------------------------------------------------
