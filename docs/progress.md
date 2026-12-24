@@ -57,3 +57,10 @@ PASS — all OpenAPI local reference targets resolve; all six documented HTTP me
 PASS — Composer lock content hash independently recalculated and locked JWT v7.3.1 confirmed without changing package versions. This is not a Composer install/validate result.
 
 No PHP runtime, Flutter runtime, external service or device test has been executed.
+
+### Phase 3 Flutter verification — feature/phase3-flutter-verification
+
+- PASS — initial mobile [Actions run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521693204) at 3b7c15a completed Flutter analysis, tests and Android debug APK compilation. This is separate from device sign-in.
+- PASS — generated the provisional Android project with Flutter 3.29.3 / Dart 3.7.2, locked dependencies and reran bash bootstrap-android.sh with --enforce-lockfile. Android NDK 27.0.12077973 matches the version requested in the baseline log. No Google configuration or signing keys are included.
+- Mobile changes cover Unicode player data, Nepal fixture times, search limits and pagination retry. See mobile/test/phase3_test.dart and the mobile README device checklist. No backend or OpenAPI edits.
+- HOLD — local flutter doctor -v found no Android SDK or Android device. Use hosted CI for the debug APK. Live Google and staging verification, roster reconciliation and business approvals remain pending. Stay in Phase 3.

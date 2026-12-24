@@ -9,11 +9,16 @@ import 'package:nepal_fantasy/main.dart';
 
 // Synthetic Phase 3 responses. No Google or production credentials.
 http.Response jsonResponse(Object body) => http.Response.bytes(
-  utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+      utf8.encode(jsonEncode(body)),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
 
 FantasyApi testApi(MockClientHandler handler) {
-  final api = FantasyApi(baseUrl: 'https://example.invalid/api/v1',
-    client: MockClient(handler));
+  final api = FantasyApi(
+    baseUrl: 'https://example.invalid/api/v1',
+    client: MockClient(handler),
+  );
   addTearDown(api.close);
   return api;
 }
@@ -25,69 +30,159 @@ void main() {
     expect(nepalTime(null), 'Time unavailable');
   });
 
-  test('installation sign-in and current session logout use the agreed payloads', () async {
-    final requests = <http.Request>[];
-    final api = testApi((r) async {
-      requests.add(r);
-      return r.url.path.endsWith('/google')
-          ? jsonResponse({'access_token':'synthetic-session','token_type':'Bearer'})
-          : http.Response('',204);
-    });
-    const installation = '00000000-0000-4000-8000-000000000001';
-    api.token = await api.signIn('synthetic-id', installation);
-    await api.logout();
-    expect(requests.map((r) => r.method), ['POST','POST']);
-    expect(requests.first.url.path, '/api/v1/auth/google');
-    expect(requests.first.headers.containsKey('Authorization'), isFalse);
-    expect(jsonDecode(requests.first.body), {'id_token':'synthetic-id','installation_id':installation});
-    expect(requests.last.url.path, '/api/v1/auth/logout');
-    expect(requests.last.headers['Authorization'], 'Bearer synthetic-session');
-    expect(requests.last.body, isEmpty);
-  });
+  test(
+    'installation sign-in and current session logout use the agreed payloads',
+    () async {
+      final requests = <http.Request>[];
+      final api = testApi((r) async {
+        requests.add(r);
+        return r.url.path.endsWith('/google')
+            ? jsonResponse({
+                'access_token': 'synthetic-session',
+                'token_type': 'Bearer',
+              })
+            : http.Response('', 204);
+      });
+      const installation = '00000000-0000-4000-8000-000000000001';
+      api.token = await api.signIn('synthetic-id', installation);
+      await api.logout();
+      expect(requests.map((r) => r.method), ['POST', 'POST']);
+      expect(requests.first.url.path, '/api/v1/auth/google');
+      expect(requests.first.headers.containsKey('Authorization'), isFalse);
+      expect(jsonDecode(requests.first.body), {
+        'id_token': 'synthetic-id',
+        'installation_id': installation,
+      });
+      expect(requests.last.url.path, '/api/v1/auth/logout');
+      expect(
+        requests.last.headers['Authorization'],
+        'Bearer synthetic-session',
+      );
+      expect(requests.last.body, isEmpty);
+    },
+  );
 
   testWidgets('a revoked session requests reauthentication', (tester) async {
     var expired = false;
-    final api = testApi((_) async => http.Response('private error',401));
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(api:api,
-      onExpired: () => expired = true,onLogout: (){})));
+    final api = testApi((_) async => http.Response('private error', 401));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BrowsePage(
+          api: api,
+          onExpired: () => expired = true,
+          onLogout: () {},
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(expired,isTrue);
-    expect(find.text('private error'),findsNothing);
+    expect(expired, isTrue);
+    expect(find.text('private error'), findsNothing);
   });
 
-  testWidgets('retry continues the failed player page without losing the roster', (tester) async {
-    tester.view.physicalSize = const Size(390, 1300);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final pages = <String>[];
-    final api = testApi((r) async {
-      if (r.url.path.endsWith('/competitions')) {
-        return jsonResponse({'data':[{'id':1,'name':'Test League','seasons':[
-          {'id':2,'competition_id':1,'name':'Test Season'}]}]});
-      }
-      if (r.url.path.endsWith('/current')) {
-        return jsonResponse({'data':{'name':'Test week','deadline_nepal':'2027-01-01T18:00:00+05:45','fixtures':[
-          {'home':{'name':'A'},'away':{'name':'B'},'kickoff':'2027-01-01T19:00:00Z'}]}});
-      }
-      final page = r.url.queryParameters['page']!;
-      pages.add(page);
-      if (pages.length == 2) return http.Response('',503);
-      return jsonResponse({'data':[{'id':int.parse(page),'name':'Test $page','club':{'id':1,'name':'नेपाल'},
-        'price':'5.25','position':'GK','status':'active','form':null}],
-        'meta':{'current_page':int.parse(page),'last_page':2,'total':2,'per_page':1}});
-    });
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(api:api,onExpired: (){},onLogout: (){})));
-    await tester.pumpAndSettle();
-    for (final label in ['Choose a season','Test League · Test Season','Load more','Retry']) {
-      await tester.tap(find.text(label).last);
+  testWidgets(
+    'retry continues the failed player page without losing the roster',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final pages = <String>[];
+      final filters = <Map<String, String>>[];
+      final api = testApi((r) async {
+        if (r.url.path.endsWith('/competitions')) {
+          return jsonResponse({
+            'data': [
+              {
+                'id': 1,
+                'name': 'Test League',
+                'seasons': [
+                  {'id': 2, 'competition_id': 1, 'name': 'Test Season'},
+                ],
+              },
+            ],
+          });
+        }
+        if (r.url.path.endsWith('/current')) {
+          return jsonResponse({
+            'data': {
+              'name': 'Test week',
+              'deadline_nepal': '2027-01-01T18:00:00+05:45',
+              'fixtures': [
+                {
+                  'home': {'name': 'A'},
+                  'away': {'name': 'B'},
+                  'kickoff': '2027-01-01T19:00:00Z',
+                },
+              ],
+            },
+          });
+        }
+        final page = r.url.queryParameters['page']!;
+        pages.add(page);
+        if (r.url.queryParameters['search'] == 'unlisted') {
+          filters.add(r.url.queryParameters);
+          return jsonResponse({
+            'data': [],
+            'meta': {
+              'current_page': 1,
+              'last_page': 1,
+              'total': 0,
+              'per_page': 25,
+            },
+          });
+        }
+        if (pages.length == 2) return http.Response('', 503);
+        return jsonResponse({
+          'data': [
+            {
+              'id': int.parse(page),
+              'name': 'Test $page',
+              'club': {'id': 1, 'name': 'नेपाल'},
+              'price': '5.25',
+              'position': 'GK',
+              'status': 'active',
+              'form': null,
+            },
+          ],
+          'meta': {
+            'current_page': int.parse(page),
+            'last_page': 2,
+            'total': 2,
+            'per_page': 1,
+          },
+        });
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BrowsePage(api: api, onExpired: () {}, onLogout: () {}),
+        ),
+      );
       await tester.pumpAndSettle();
-    }
-    expect(pages,['1','2','2']);
-    expect(find.text('Test 1'),findsOneWidget);
-    expect(find.text('Test 2'),findsOneWidget);
-    expect(find.textContaining('नेपाल'), findsNWidgets(2));
-    expect(find.textContaining('00:45 NPT'),findsOneWidget);
-    expect(find.text('Load more'),findsNothing);
-  });
+      for (final label in [
+        'Choose a season',
+        'Test League · Test Season',
+        'Load more',
+        'Retry',
+      ]) {
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+      expect(pages, ['1', '2', '2']);
+      expect(find.text('Test 1'), findsOneWidget);
+      expect(find.text('Test 2'), findsOneWidget);
+      expect(find.textContaining('नेपाल'), findsNWidgets(2));
+      expect(find.textContaining('00:45 NPT'), findsOneWidget);
+      expect(find.text('Load more'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'unlisted');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('No players match your search.'), findsOneWidget);
+      expect(find.text('Test 1'), findsNothing);
+      await tester.tap(find.text('DEF'));
+      await tester.pumpAndSettle();
+      expect(filters.last['position'], 'DEF');
+      expect(filters.last['page'], '1');
+      expect(filters.last['season_id'], '2');
+    },
+  );
 }
