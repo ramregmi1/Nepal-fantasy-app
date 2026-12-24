@@ -84,3 +84,9 @@ PASS — backend PR #1 merged into develop at a8e03350f6e3d0cd3ef372b11814410661
 The live Google login Postman collection still needs approved test OAuth and approved data. Flutter PR #3 is merged into develop; PR #2 integrates its changes and preserves both handoffs. Full Phase 3 gate remains HOLD pending real phone/OAuth, real competition data and approved rules.
 
 PR #2 review follow-up: select an OS-assigned loopback port per run, launch the directly managed PHP process, verify server startup ownership, report startup logs on failure, and seed competing past/future gameweeks. Hosted CI will exercise two concurrent isolated runners. The prior smoke pass is not evidence of the updated runner until the new checks complete.
+
+### Phase 3 Google OAuth setup — Account 1 (24 Dec 2026)
+
+PR #2 merged into develop at 546fb3cd2b2d09c9e874443f72453cb1094f0817. Its [HTTP smoke job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51524482412/job/159235767411) passed two concurrent runs (28 requests / 34 assertions total; zero failures). [Backend job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51524482440/job/159235767542) passed 30 tests / 200 assertions each on PostgreSQL and SQLite.
+
+Owner chose local development first, a new Google Cloud project and approved Android package com.nepalfantasy.nepal_fantasy. Added the credential-safe read-only oauth:check command, normalized staff callback URL, synthetic preflight regression tests and docs/PHASE3-GOOGLE-OAUTH-SETUP.md. Hosted CI for this follow-up is pending; local workspace does not contain PHP or Composer. Cloud clients, staff grant, live OAuth, Android signing fingerprint and physical HTTPS staging evidence remain open. Gate HOLD.

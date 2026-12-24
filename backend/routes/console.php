@@ -17,3 +17,99 @@ Artisan::command('staff:grant {email} {role}', function () {
     DB::table('staff_access')->updateOrInsert(compact('email'), compact('role'));
     $this->info('Access saved.');
 });
+
+Artisan::command('oauth:check {--target=both : staff, mobile, or both} {--staging : Require staging-safe settings}', function () {
+    $target = $this->option('target');
+    if (! in_array($target, ['staff', 'mobile', 'both'], true)) {
+        $this->error('Target must be staff, mobile, or both.');
+
+        return 1;
+    }
+
+    $checkStaff = $target !== 'mobile';
+    $checkMobile = $target !== 'staff';
+    $local = in_array(config('app.env'), ['local', 'testing'], true);
+    $staging = $this->option('staging') || ! $local;
+    $failed = false;
+    $fail = function (string $message) use (&$failed) {
+        $failed = true;
+        $this->error($message);
+    };
+    $clientId = fn ($value) => is_string($value)
+        && preg_match('/\A[A-Za-z0-9_-]+\.apps\.googleusercontent\.com\z/', $value) === 1;
+
+    // Inspect effective Laravel configuration (including cached configuration).
+    // Do not print OAuth values, secrets, tokens, staff addresses, or exceptions.
+    $url = (string) config('app.url');
+    $parsed = filter_var($url, FILTER_VALIDATE_URL) ? parse_url($url) : false;
+    $host = strtolower($parsed['host'] ?? '');
+    $loopback = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+    $scheme = $parsed['scheme'] ?? '';
+    $validUrl = $parsed && ! isset($parsed['user']) && ! isset($parsed['pass'])
+        && ! isset($parsed['query']) && ! isset($parsed['fragment'])
+        && in_array($parsed['path'] ?? '', ['', '/'], true)
+        && ($scheme === 'https' || ($scheme === 'http' && $loopback && ! $staging));
+
+    if (! $validUrl) {
+        $fail('APP_URL must be a root HTTPS URL or a local loopback HTTP URL.');
+    }
+    if ($staging && ($loopback || $local || config('app.debug'))) {
+        $fail('Staging requires a non-loopback URL, non-local APP_ENV, and APP_DEBUG=false.');
+    } elseif (! $staging && ! $loopback) {
+        $fail('Local development requires a loopback URL; use a non-local APP_ENV for staging.');
+    }
+
+    if (! filled(config('app.key'))) {
+        $fail('APP_KEY is missing; generate a dedicated application key.');
+    }
+
+    if ($checkStaff) {
+        if (! $clientId(config('services.google.client_id'))) {
+            $fail('GOOGLE_CLIENT_ID is missing or not a Google OAuth client ID.');
+        }
+        if (! filled(config('services.google.client_secret'))) {
+            $fail('GOOGLE_CLIENT_SECRET is missing.');
+        }
+        if ($validUrl) {
+            $callback = rtrim($url, '/').'/auth/google/callback';
+            if (config('services.google.redirect') !== $callback) {
+                $fail('Staff redirect does not match APP_URL and /auth/google/callback; refresh configuration.');
+            } else {
+                $this->line('Staff redirect: '.$callback);
+            }
+        }
+        if ($staging && config('session.secure') !== true) {
+            $fail('Staging staff sessions require SESSION_SECURE_COOKIE=true.');
+        }
+        try {
+            if (! DB::table('staff_access')->where('role', 'admin')->exists()) {
+                $fail('No admin grant exists; use staff:grant with an approved test account.');
+            }
+        } catch (\Throwable) {
+            $fail('Could not read staff grants; verify database connectivity and migrations.');
+        }
+    }
+
+    if ($checkMobile) {
+        if (! $clientId(config('services.google.mobile_audience'))) {
+            $fail('GOOGLE_MOBILE_SERVER_CLIENT_ID is missing or not a Google OAuth client ID.');
+        }
+        $parties = array_map('trim', explode(',', (string) config('services.google.mobile_authorized_parties')));
+        foreach (array_filter($parties, fn ($party) => $party !== '') as $party) {
+            if (! $clientId($party)) {
+                $fail('GOOGLE_MOBILE_AUTHORIZED_PARTIES contains an invalid Google OAuth client ID.');
+                break;
+            }
+        }
+    }
+
+    if ($failed) {
+        $this->error('OAuth configuration check failed. No credentials were printed.');
+
+        return 1;
+    }
+
+    $this->info('OAuth configuration check passed. Live Google sign-in is not verified.');
+
+    return 0;
+})->purpose('Check effective staff and mobile Google OAuth configuration without revealing credentials');
