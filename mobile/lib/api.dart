@@ -11,9 +11,11 @@ class ApiFailure implements Exception {
 }
 
 class FantasyApi {
-  FantasyApi({required String baseUrl, http.Client? client})
+  FantasyApi({required String baseUrl, http.Client? client,
+    Duration requestTimeout = const Duration(seconds: 15)})
       : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
-        _client = client ?? http.Client() {
+        _client = client ?? http.Client(),
+        _requestTimeout = requestTimeout {
     final uri = Uri.parse(_baseUrl);
     if (!uri.path.endsWith('/api/v1') ||
         uri.host.isEmpty ||
@@ -29,10 +31,13 @@ class FantasyApi {
 
   final String _baseUrl;
   final http.Client _client;
+  final Duration _requestTimeout;
+  bool _exchangePending = false;
   String? token;
 
   Future<Map<String, dynamic>> _request(String method, String path,
-      {Map<String, String>? query, Map<String, dynamic>? body}) async {
+      {Map<String, String>? query, Map<String, dynamic>? body,
+      bool enforceTimeout = true}) async {
     try {
       final request = http.Request(
           method, Uri.parse('$_baseUrl/$path').replace(queryParameters: query))
@@ -43,10 +48,10 @@ class FantasyApi {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);
       }
-      final response = await _client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 15));
+      final pending = _client.send(request).then(http.Response.fromStream);
+      final response = await (enforceTimeout
+          ? pending.timeout(_requestTimeout)
+          : pending);
       if (response.statusCode == 204 && path == 'auth/logout') return {};
       if (response.statusCode == 404 && kDebugMode) {
         throw const ApiFailure(404, 'API route not found. Check the /api/v1 URL and Laravel routes.');
@@ -84,8 +89,21 @@ class FantasyApi {
   }
 
   Future<String> signIn(String idToken, String installationId) async {
-    final data = await _request('POST', 'auth/google',
-        body: {'id_token': idToken, 'installation_id': installationId});
+    if (_exchangePending) {
+      throw const ApiFailure(0, 'A previous sign-in is still finishing. Wait a moment and retry.');
+    }
+    // The UI timeout does not cancel the server-side token replacement.
+    // Keep the guard until the underlying response actually settles.
+    _exchangePending = true;
+    final exchange = _request('POST', 'auth/google',
+        body: {'id_token': idToken, 'installation_id': installationId},
+        enforceTimeout: false).whenComplete(() { _exchangePending = false; });
+    final Map<String, dynamic> data;
+    try {
+      data = await exchange.timeout(_requestTimeout);
+    } on TimeoutException {
+      throw const ApiFailure(0, 'The sign-in request timed out. Wait for it to finish before retrying.');
+    }
     final value = data['access_token'];
     if (value is! String || value.isEmpty) {
       throw const ApiFailure(0, 'The server did not return a session.');
