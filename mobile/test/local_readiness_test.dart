@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -48,40 +49,75 @@ void main() {
           return http.Response('{"access_token":"synthetic"}', 200);
         }));
     addTearDown(api.close);
-    await api.signIn('synthetic', '00000000-0000-4000-8000-000000000001');
+    await api.signIn('synthetic', '00000000-0000-4000-8000-000000000001',
+        attempt: 1, nonce: 'synthetic-nonce');
     expect(sent.url.toString(), 'http://10.0.2.2:8000/api/v1/auth/google');
     expect(sent.headers.containsKey('Authorization'), isFalse);
   });
-  testWidgets('timed-out sign-in prevents another exchange until settled',
+  testWidgets('slow and retried exchange preserves the late successful token',
       (tester) async {
     final lateResponse = Completer<http.Response>();
-    var calls = 0;
+    final retryResponse = Completer<http.Response>();
+    final requests = <Map<String, dynamic>>[];
+    var slowNotices = 0;
     final api = FantasyApi(
       baseUrl: 'https://example.invalid/api/v1',
       requestTimeout: const Duration(seconds: 1),
-      client: MockClient((_) async {
-        calls++;
-        if (calls == 1) return lateResponse.future;
+      client: MockClient((r) async {
+        requests.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return requests.length == 1 ? lateResponse.future : retryResponse.future;
+      }),
+    );
+    addTearDown(api.close);
+    final first = api.signIn('synthetic', 'installation',
+        attempt: 1, nonce: 'attempt-one', onSlow: () => slowNotices++);
+    await tester.pump(const Duration(seconds: 2));
+    expect(slowNotices, 1);
+    expect(requests, hasLength(2));
+    expect(requests.first, requests.last);
+    await expectLater(api.signIn('synthetic', 'installation',
+        attempt: 2, nonce: 'attempt-two'),
+        throwsA(isA<ApiFailure>().having((e) => e.message, 'hint',
+            contains('already in progress'))));
+    lateResponse.complete(http.Response('{"access_token":"same-session"}', 200));
+    await tester.pump();
+    expect(await first, 'same-session');
+    retryResponse.complete(http.Response('{"access_token":"same-session"}', 200));
+    await tester.pump();
+  });
+
+  testWidgets('hard timeout releases the guard for a newer attempt',
+      (tester) async {
+    final firstResponse = Completer<http.Response>();
+    final replayResponse = Completer<http.Response>();
+    final requests = <Map<String, dynamic>>[];
+    final api = FantasyApi(
+      baseUrl: 'https://example.invalid/api/v1',
+      requestTimeout: const Duration(seconds: 1),
+      client: MockClient((r) async {
+        requests.add(jsonDecode(r.body) as Map<String, dynamic>);
+        if (requests.length == 1) return firstResponse.future;
+        if (requests.length == 2) return replayResponse.future;
         return http.Response('{"access_token":"fresh-session"}', 200);
       }),
     );
     addTearDown(api.close);
-    final first = expectLater(api.signIn('synthetic', 'installation'),
+    final first = expectLater(
+        api.signIn('synthetic', 'installation', attempt: 1, nonce: 'attempt-one'),
         throwsA(isA<ApiFailure>().having((e) => e.message, 'hint',
             contains('timed out'))));
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 5));
     await first;
-    await expectLater(api.signIn('synthetic', 'installation'),
-        throwsA(isA<ApiFailure>().having((e) => e.message, 'hint',
-            contains('still finishing'))));
-    expect(calls, 1);
-    lateResponse.complete(http.Response('{"access_token":"late-session"}', 200));
+    expect(requests, hasLength(2));
+    final next = api.signIn('synthetic', 'installation',
+        attempt: 2, nonce: 'attempt-two');
+    await tester.pump();
+    expect(await next, 'fresh-session');
+    expect(requests.last['login_attempt'], 2);
+    firstResponse.complete(http.Response('{"access_token":"late-session"}', 200));
+    replayResponse.complete(http.Response('', 409));
     await tester.pump();
     expect(api.token, isNull);
-    final retry = api.signIn('synthetic', 'installation');
-    await tester.pump();
-    expect(await retry, 'fresh-session');
-    expect(calls, 2);
   });
 
   testWidgets('concurrent retry cannot re-enter secure storage restore',
@@ -136,7 +172,7 @@ void main() {
           }));
       addTearDown(api.close);
       await expectLater(
-          api.signIn('synthetic', 'synthetic'),
+          api.signIn('synthetic', 'synthetic', attempt: 1, nonce: 'test-nonce'),
           throwsA(isA<ApiFailure>()
               .having((e) => e.message, 'hint', contains(entry.value))
               .having((e) => e.message, 'redacted',

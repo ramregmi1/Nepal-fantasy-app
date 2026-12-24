@@ -70,3 +70,10 @@ jobs:
           java-version: '17'
       - run: bash bootstrap-android.sh
       - run: flutter build apk --debug
+  windows-readiness:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Windows host API response (PowerShell 5.1)
+        shell: powershell
+        run: .\mobile\test\windows-host-api-test.ps1
