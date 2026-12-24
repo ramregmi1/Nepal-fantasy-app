@@ -244,6 +244,7 @@ class _BrowsePageState extends State<BrowsePage> {
   bool loading = true;
   bool loadingPlayers = false;
   bool loadingWeek = false;
+  bool showAllFixtures = false;
   int page = 1, lastPage = 1, searchVersion = 0, weekVersion = 0;
   final search = TextEditingController();
   Timer? debounce;
@@ -275,6 +276,7 @@ class _BrowsePageState extends State<BrowsePage> {
     debounce?.cancel();
     search.clear();
     setState(() {
+      showAllFixtures = false;
       season = id; position = null; players = []; gameweek = null;
       page = 1; lastPage = 1; error = null; weekError = null;
     });
@@ -316,6 +318,14 @@ class _BrowsePageState extends State<BrowsePage> {
     searchVersion++;
     setState(() { loadingPlayers = true; error = null; players = []; });
     debounce = Timer(const Duration(milliseconds: 300), () { if (mounted) unawaited(loadPlayers()); });
+  }
+
+  void clearSearch({bool resetPosition = false}) {
+    debounce?.cancel();
+    FocusScope.of(context).unfocus();
+    search.clear();
+    if (resetPosition) position = null;
+    unawaited(loadPlayers());
   }
 
   Widget seasonPicker() {
@@ -360,9 +370,16 @@ class _BrowsePageState extends State<BrowsePage> {
           Text('Deadline: ${nepalTime(gw['deadline_nepal'] ?? gw['deadline'])}', style: const TextStyle(color: Color(0xffc8ded7))),
           const SizedBox(height: 12),
           Text('${fixtures.length} ${fixtures.length == 1 ? 'fixture' : 'fixtures'}', style: const TextStyle(color: Colors.white)),
-          for (final f in fixtures.take(3))
+          for (final f in fixtures.take(showAllFixtures ? fixtures.length : 3))
             Padding(padding: const EdgeInsets.only(top: 5),
               child: Text('${f['home']['name']}  vs  ${f['away']['name']}\n${nepalTime(f['kickoff'])}', style: const TextStyle(color: Colors.white70))),
+          if (fixtures.length > 3)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: const Color(0xff9ce6bc)),
+              onPressed: () => setState(() => showAllFixtures = !showAllFixtures),
+              icon: Icon(showAllFixtures ? Icons.expand_less : Icons.expand_more),
+              label: Text(showAllFixtures ? 'Show fewer fixtures' : 'View all ${fixtures.length} fixtures'),
+            ),
         ],
       ]),
     );
@@ -392,7 +409,7 @@ class _BrowsePageState extends State<BrowsePage> {
       actions: [IconButton(tooltip: 'Sign out', onPressed: widget.signingOut ? null : widget.onLogout,
           icon: const Icon(Icons.logout))],
     ),
-    body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+    body: SafeArea(child: ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
       if (widget.signingOut) const LinearProgressIndicator(),
       if (widget.sessionMessage != null) Text(widget.sessionMessage!, style: const TextStyle(color: Colors.red)),
       const Text('Explore football', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 29, color: ink)),
@@ -409,7 +426,18 @@ class _BrowsePageState extends State<BrowsePage> {
           const Text('Players', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: ink)),
           const SizedBox(height: 12),
           TextField(controller: search, onChanged: onSearch, maxLength: 100,
-            decoration: const InputDecoration(counterText: '', hintText: 'Search players', prefixIcon: Icon(Icons.search))),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              counterText: '',
+              hintText: 'Search players',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.text.isEmpty ? null : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: () => clearSearch(),
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           Wrap(spacing: 8, children: [
             for (final p in <String?>[null, 'GK', 'DEF', 'MID', 'FWD'])
@@ -421,8 +449,16 @@ class _BrowsePageState extends State<BrowsePage> {
           if (loadingPlayers) const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
           else if (error != null) ...[
             Text(error!), TextButton(onPressed: () => loadPlayers(append: players.isNotEmpty && page < lastPage), child: const Text('Retry')),
-          ] else if (players.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 22),
-            child: Center(child: Text('No players match your search.')))
+          ] else if (players.isEmpty) ...[
+            if (position != null || search.text.trim().isNotEmpty) ...[
+              const Center(child: Text('No players match your search.')),
+              TextButton(
+                onPressed: () => clearSearch(resetPosition: true),
+                child: const Text('Reset filters'),
+              ),
+            ] else
+              const Center(child: Text('No players available for this season yet.')),
+          ]
           else if (page < lastPage) OutlinedButton(onPressed: () => loadPlayers(append: true), child: const Text('Load more')),
         ],
       ],

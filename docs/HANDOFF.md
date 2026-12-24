@@ -56,10 +56,12 @@ The Flutter branch fast-forwarded through the [PR #3 merge](https://github.com/r
 ### Verified
 
 - The [post-merge Android job](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51523913636/job/159233929252) passed dependency resolution, analysis, tests, bootstrap and debug APK compilation. The checked-in Android project uses NDK 27.0.12077973. Keep pubspec.lock under version control.
-- From mobile/ with Flutter 3.29.3, run bash bootstrap-android.sh, then flutter analyze --no-pub --no-fatal-infos and flutter test --no-pub --reporter expanded. The sync rerun found no analyzer issues and passed all eight tests.
+- From mobile/ with Flutter 3.29.3, run bash bootstrap-android.sh, then flutter analyze --no-pub --no-fatal-infos and flutter test --no-pub --reporter expanded. The sync rerun found no analyzer issues and passed the original eight tests. The UI follow-up passed nine tests, including a 320 × 700 logical-pixel fixture and empty-season check.
 - Synthetic tests cover the sign-in payload, unauthorized callback, Nepal date rollover, Unicode names, search filters and pagination retry. The HTTP smoke tests exercise the API separately.
 
 ### Device verification still required
+
+The Cloud device list contained only Linux. The compact layout tests use Flutter widgets and synthetic data. Android hardware verification is still pending.
 
 1. The owner confirms the provisional Android application ID and approved OAuth clients. Register the relevant signing fingerprints and configure staging privately.
 2. Follow the [physical Android checklist](../mobile/README.md#physical-android-verification-record) on two installations. Verify Google login, session restoration, real roster browsing, Nepal times and logout isolation against staging.

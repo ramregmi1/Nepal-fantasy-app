@@ -26,7 +26,7 @@ For a physical Android device, use an authorized HTTPS staging URL with the /api
 
 ## Behavior and limitations
 
-- Sign in, pick a season, see upcoming gameweek and first three fixtures, search/filter/paginate players.
+- Sign in, pick a season, see upcoming gameweek and first three fixtures with an option to show the full schedule, search/filter/paginate players.
 - Only the device UUID and Sanctum token are persisted using flutter_secure_storage. Logout first revokes the current server token; if the server is unreachable, it shows retry instead of claiming success. Expired sessions clear local credentials.
 - The backend uses Google's signed ID token, strict audience and issuer validation, Google public keys over HTTPS, expiry and verified email. Current JWT keys are cached for five minutes; an unrecognized key fails closed until the cache refreshes.
 - No squad building, scoring, transfers, points or offline mode yet. No price unit or form score is invented. Form is null on the API until scoring exists.
@@ -36,8 +36,14 @@ For a physical Android device, use an authorized HTTPS staging URL with the /api
 
 Use the same commit tested in CI. Confirm the package ID and signing fingerprint with the owner first. Run the configured build against approved HTTPS staging with a test account. Record the commit, Android version, build type and outcomes in the PR. Keep credentials, device identifiers and personal information out of the record.
 
+On the workstation connected to the phone, enable USB debugging for the test and approve that workstation. From mobile/ run the following with the selected phone ID, approved HTTPS staging API URL ending in /api/v1 and Web client ID supplied locally. Do not use the emulator HTTP URL on a physical device.
+
+    flutter devices
+    bash bootstrap-android.sh
+    flutter run -d "$PHONE_ID" --dart-define="API_BASE_URL=$STAGING_API_URL" --dart-define="GOOGLE_SERVER_CLIENT_ID=$WEB_CLIENT_ID"
+
 1. Cancel the Google chooser and verify that sign-in remains usable. Sign in, restart the app and verify that the session restores.
 2. Pick a competition and season. Check the deadline and fixture kickoff against staging in Nepal time, including a phone set to another time zone.
-3. Search for a known player, change position, clear search and load the next page. Under a simulated network interruption, retry the next page and confirm existing players remain visible.
+3. With more than three fixtures, expand and collapse the schedule. Test Clear search while typing and Reset filters after a search with no matches. Search for a known player, change position, clear search and load the next page. Under a simulated network interruption, retry the next page and confirm existing players remain visible.
 4. Change seasons while a search is pending. Verify old results never appear. Test an empty result and a season without an upcoming deadline.
 5. Sign in on a second installation. Sign out on the first, restart and verify the second can still refresh. With a test session revoked by an authorized operator, refresh and verify a return to sign-in.

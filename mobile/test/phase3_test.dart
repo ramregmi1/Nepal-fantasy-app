@@ -184,6 +184,83 @@ void main() {
       expect(filters.last['position'], 'DEF');
       expect(filters.last['page'], '1');
       expect(filters.last['season_id'], '2');
+      await tester.tap(find.text('Reset filters'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty);
+      expect(
+          tester
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'All'))
+              .selected,
+          isTrue);
+      expect(find.text('Test 1'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'unlisted');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Test 1'), findsOneWidget);
+      expect(filters, hasLength(2));
     },
   );
+
+  testWidgets('compact phone can expand the schedule and see an empty season',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = testApi((r) async {
+      if (r.url.path.endsWith('/competitions')) {
+        return jsonResponse({
+          'data': [
+            {
+              'id': 1,
+              'name': 'Sample',
+              'seasons': [
+                {'id': 1, 'name': '2027', 'competition_id': 1}
+              ]
+            }
+          ]
+        });
+      }
+      if (r.url.path.endsWith('/current')) {
+        return jsonResponse({
+          'data': {
+            'name': 'Sample week',
+            'deadline_nepal': '2027-01-01T18:00:00+05:45',
+            'fixtures': List.generate(
+                4,
+                (i) => {
+                      'home': {'name': 'Club ${i + 1}'},
+                      'away': {'name': 'Visitors'},
+                      'kickoff': '2027-01-02T12:15:00Z'
+                    })
+          }
+        });
+      }
+      return jsonResponse({
+        'data': [],
+        'meta': {'current_page': 1, 'last_page': 1, 'total': 0, 'per_page': 25}
+      });
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sample · 2027').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Club 4'), findsNothing);
+    for (final label in ['View all 4 fixtures', 'Show fewer fixtures']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Club 4'),
+          label.startsWith('View') ? findsOneWidget : findsNothing);
+    }
+    await tester.scrollUntilVisible(
+        find.textContaining('No players available'), 100,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Reset filters'), findsNothing);
+  });
 }

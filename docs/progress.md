@@ -92,3 +92,9 @@ Fast-forwarded through PR #3 and PR #2 to develop at 546fb3c. The original Flutt
 PASS — flutter test --no-pub --reporter expanded (8 tests), flutter analyze --no-pub --no-fatal-infos (no issues), [post-merge Android build](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51523913636/job/159233929252), [two concurrent synthetic HTTP runs](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51524597653/job/159236152377) (14 requests and 17 assertions per run, zero failures). These results supersede the earlier pending synthetic checks.
 
 HOLD — see docs/HANDOFF.md for the remaining live OAuth, staging, physical device and product inputs. No Phase 4 work.
+
+### Phase 3 mobile UI follow-up — Account 2
+
+- mobile/lib/main.dart now expands the full gameweek schedule, resets expansion on season change, dismisses the keyboard on scroll and distinguishes empty rosters from empty searches. Clear search keeps the position filter. Reset filters clears both.
+- PASS — flutter test --no-pub --reporter expanded passed 9 tests. mobile/test/phase3_test.dart exercises search recovery and a 320 × 700 logical-pixel schedule using synthetic data.
+- BLOCKED — flutter devices detected only Linux. The physical Android steps in mobile/README.md require an attached phone and approved staging OAuth configuration.
