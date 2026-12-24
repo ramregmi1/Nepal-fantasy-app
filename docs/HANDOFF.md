@@ -4,7 +4,7 @@
 
 The GitHub repository [ramregmi1/Nepal-fantasy-app](https://github.com/ramregmi1/Nepal-fantasy-app) is the shared source of truth; the owner approved public development. The original Phase 3 checkpoint was published to main at commit 9d31cb217c3334421a4647c9cf558ad220141c3b. Both feature branches were created from develop.
 
-- Backend/security branch: feature/phase3-backend-verification
+- Backend/security branch: feature/phase3-backend-verification (PR #1 merged); follow-up feature/phase3-api-smoke
 - Flutter/UI branch: feature/phase3-flutter-verification
 - Integration branch: develop; main retains the reviewed baseline.
 - Branch protection is not configured: collaborators must avoid direct main/develop pushes and review pull requests.
@@ -45,6 +45,6 @@ The original checkpoint patch is retained for offline recovery only; do not appl
 
 1. Review backend PR and final head CI; the code commit passed 30 tests and 200 assertions on each database.
 2. Flutter dependency resolution (commit pubspec.lock), native scaffold, analysis, widget tests, debug APK.
-3. Run Postman with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
+3. Synthetic HTTP/Postman smoke passed 14 requests / 17 assertions (see docs/PHASE3-HTTP-SMOKE.md). Run the live Postman collection with approved staging/test OAuth and a test device token. Verify real device sign-in and player browsing. Never share/export ID or access tokens.
 4. Provide hosted CI evidence, actual roster reconciliation and human rule approvals.
 5. Review the phase gate. Do not implement Phase 4 while the squad rules are missing.

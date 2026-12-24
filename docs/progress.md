@@ -67,3 +67,9 @@ PASS — hosted backend baseline CI: [job 159224895611](https://github.com/ramre
 Backend follow-up on feature/phase3-backend-verification: tightened mobile-token namespace/explicit ability checks and Google JWKS failure/cache handling; added regression tests and explicitly separated PostgreSQL and SQLite in CI. PASS — [updated backend job 159226088505](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521479868/job/159226088505): Composer, Vite, migrations, PostgreSQL 30 tests / 200 assertions and SQLite 30 tests / 200 assertions. See docs/PHASE3-BACKEND-VERIFICATION.md for full evidence and handoff. API shape and mobile source remain unchanged.
 
 Gate remains HOLD: real Google sign-in/Android device, approved competition data and squad rules are still blocked. Squad persistence remains disabled. Do not advance to Phase 4.
+
+### Phase 3 integration smoke checkpoint
+
+PASS — backend PR #1 merged into develop at a8e03350f6e3d0cd3ef372b11814410661b207b8. The new feature/phase3-api-smoke branch adds an isolated synthetic SQLite HTTP/Newman workflow. [HTTP smoke run 51522497026](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522497026/job/159229405032): 14 requests and 17 assertions, zero failures. See docs/PHASE3-HTTP-SMOKE.md. No production OAuth bypass, real data, credentials or new fantasy rules were introduced.
+
+The live Google login Postman collection still needs approved test OAuth and approved data. Flutter collaborator must integrate latest develop and review their separate PR. Full Phase 3 gate remains HOLD pending real phone/OAuth, real competition data and approved rules.
