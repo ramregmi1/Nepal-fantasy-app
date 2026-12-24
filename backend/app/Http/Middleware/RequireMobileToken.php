@@ -11,7 +11,13 @@ class RequireMobileToken
     public function handle(Request $request, Closure $next)
     {
         $token = $request->user()?->currentAccessToken();
-        abort_unless($token instanceof PersonalAccessToken && $token->can('mobile'), 401);
+        // Exclude staff/session authentication and unrelated wildcard API tokens.
+        abort_unless(
+            $token instanceof PersonalAccessToken
+                && str_starts_with($token->name, 'mobile:')
+                && in_array('mobile', $token->abilities ?? [], true),
+            401
+        );
 
         return $next($request);
     }

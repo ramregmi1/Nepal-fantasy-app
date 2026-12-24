@@ -58,6 +58,16 @@ PASS — Composer lock content hash independently recalculated and locked JWT v7
 
 No PHP runtime, Flutter runtime, external service or device test has been executed.
 
+### Phase 3 backend verification on shared GitHub (24 Dec 2026)
+
+Source of truth: https://github.com/ramregmi1/Nepal-fantasy-app — owner-approved public repository. Phase 3 baseline published at 9d31cb217c3334421a4647c9cf558ad220141c3b; develop and independent backend/Flutter feature branches created. The original uploaded 97-file tree matched the local Git tree exactly.
+
+PASS — hosted backend baseline CI: [job 159224895611](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521105905/job/159224895611), Composer validate/install, Vite build, PostgreSQL migrations, and 23 Pest tests with 151 assertions. This supersedes the historical hosted-CI blocker for the baseline. It does not establish actual OAuth, real roster or physical device success.
+
+Backend follow-up on feature/phase3-backend-verification: tightened mobile-token namespace/explicit ability checks and Google JWKS failure/cache handling; added regression tests and explicitly separated PostgreSQL and SQLite in CI. PASS — [updated backend job 159226088505](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521479868/job/159226088505): Composer, Vite, migrations, PostgreSQL 30 tests / 200 assertions and SQLite 30 tests / 200 assertions. See docs/PHASE3-BACKEND-VERIFICATION.md for full evidence and handoff. API shape and mobile source remain unchanged.
+
+Gate remains HOLD: real Google sign-in/Android device, approved competition data and squad rules are still blocked. Squad persistence remains disabled. Do not advance to Phase 4.
+
 ### Phase 3 Flutter verification — feature/phase3-flutter-verification
 
 - PASS — initial mobile [Actions run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51521693204) at 3b7c15a completed Flutter analysis, tests and Android debug APK compilation. This is separate from device sign-in.
@@ -65,3 +75,4 @@ No PHP runtime, Flutter runtime, external service or device test has been execut
 - Mobile changes cover Unicode player data, Nepal fixture times, search limits and pagination retry. See mobile/test/phase3_test.dart and the mobile README device checklist. No backend or OpenAPI edits.
 - HOLD — local flutter doctor -v found no Android SDK or Android device. Use hosted CI for the debug APK. Live Google and staging verification, roster reconciliation and business approvals remain pending. Stay in Phase 3.
 - PASS locally — flutter analyze --no-fatal-infos reported no issues. flutter test --no-pub --reporter expanded passed all 8 tests without hit-test warnings after targeting the season dropdown directly. The Flutter tests use synthetic responses and do not verify the live backend.
+- PASS — [Android scaffold CI](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51522732397/job/159230112427) at af7ae5b installed NDK 27.0.12077973 and built the debug APK without the previous NDK mismatch warning.

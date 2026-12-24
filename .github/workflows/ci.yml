@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_pgsql, pcntl, posix, mbstring, openssl
+          extensions: pdo_pgsql, pdo_sqlite, pcntl, posix, mbstring, openssl
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -38,7 +38,18 @@ jobs:
       - run: php artisan key:generate
       - run: npm ci && npm run build
       - run: php artisan migrate --force
-      - run: vendor/bin/pest
+      - name: Backend tests (PostgreSQL)
+        env:
+          DB_CONNECTION: pgsql
+          DB_DATABASE: fantasy_test
+          NEPAL_FANTASY_EXPECT_TEST_DB: pgsql
+        run: vendor/bin/pest
+      - name: Backend tests (SQLite in memory)
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          NEPAL_FANTASY_EXPECT_TEST_DB: sqlite
+        run: vendor/bin/pest
   mobile:
     runs-on: ubuntu-latest
     defaults:
