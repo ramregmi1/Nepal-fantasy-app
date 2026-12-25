@@ -1,8 +1,9 @@
 part of 'main.dart';
 
 Widget box(Widget child) => Container(
+    width: double.infinity,
     padding: const EdgeInsets.all(16),
-    decoration: const BoxDecoration(color: panel, borderRadius: radius),
+    decoration: BoxDecoration(color: surface, borderRadius: radius, border: Border.all(color: line)),
     child: child);
 
 class Recovery extends StatelessWidget {
@@ -168,8 +169,8 @@ class WeekBanner extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                        colors: [night, Color(0xd0051834), Color(0x03102440)],
-                        stops: [0, .45, 1])),
+                        colors: [night, Color(0xe0081426), Color(0x70102440)],
+                        stops: [0, .50, 1])),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -183,7 +184,7 @@ class WeekBanner extends StatelessWidget {
                       ]),
                       const SizedBox(height: 8),
                       Text('${week['name']}',
-                          style: type(25, Colors.white, 800)),
+                          style: type(22, Colors.white, 800)),
                       const SizedBox(height: 12),
                       if (d != null)
                         Text(
@@ -192,11 +193,15 @@ class WeekBanner extends StatelessWidget {
                                 : d.inMinutes == 0
                                     ? '< 1 min'
                                     : '${d.inDays}d  ${d.inHours % 24}h  ${d.inMinutes % 60}m',
-                            style: type(26, mint, 800)),
+                            style: type(30, mint, 800).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                       const SizedBox(height: 4),
-                      Text(
-                          nepalTime(week['deadline_nepal'] ?? week['deadline']),
-                          style: type(13))
+                      Row(children: [
+                        Container(width: 3, height: 18, color: crimson),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(
+                            nepalTime(week['deadline_nepal'] ?? week['deadline']),
+                            style: type(13, muted)))
+                      ])
                     ]))));
   }
 }
@@ -206,7 +211,7 @@ class FixtureRow extends StatelessWidget {
   final bool compact;
   final Map fixture;
   Widget team(String side) {
-    final name = '${fixture[side]['name']}';
+    final name = '${(fixture[side] as Map?)?['name'] ?? 'Unknown club'}';
     final letters = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -224,21 +229,28 @@ class FixtureRow extends StatelessWidget {
     ][name.codeUnits.fold(0, (a, b) => a + b) % 5];
     return Expanded(
         child: Column(children: [
-      if (!compact)
+      if (compact)
+        Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+                color: color.withAlpha(24), borderRadius: BorderRadius.circular(6)),
+            child: Text(letters, style: type(10, color, 800)))
+      else
         Stack(alignment: Alignment.center, children: [
           Icon(Icons.shield, color: color, size: 43),
           const Icon(Icons.shield, color: night, size: 35),
           Text(letters, style: type(12, color, 800))
         ]),
-      Text(name, textAlign: TextAlign.center, style: type(13))
+      Text(name, textAlign: TextAlign.center, style: type(13, Colors.white, 750))
     ]));
   }
 
   @override
   Widget build(BuildContext context) => Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: const BoxDecoration(color: panel, borderRadius: radius),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(color: surface, borderRadius: radius,
+          border: Border.all(color: line)),
       child: Row(children: [
         team('home'),
         Flexible(
@@ -246,7 +258,7 @@ class FixtureRow extends StatelessWidget {
             child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('KICKOFF',
-                  style: type(10, muted, 800).copyWith(letterSpacing: 1.3)),
+                  style: type(10, muted, 800).copyWith(letterSpacing: .8)),
               const SizedBox(height: 5),
               Text(nepalTime(fixture['kickoff']).split(' · ').last,
                   style: type(16, mint), textAlign: TextAlign.center)
@@ -360,14 +372,14 @@ class PlayerRow extends StatelessWidget {
     return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
-            color: panel,
-            borderRadius: radius,
+            color: surface,
+            shape: const RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
             child: InkWell(
                 borderRadius: radius,
                 onTap: open,
                 child: Padding(
                     padding: EdgeInsets.symmetric(
-                        horizontal: 12, vertical: compact ? 6 : 12),
+                        horizontal: 12, vertical: compact ? 8 : 10),
                     child: Row(children: [
                       if (!compact)
                         Container(
@@ -375,7 +387,7 @@ class PlayerRow extends StatelessWidget {
                                 borderRadius: radius,
                                 color: color.withAlpha(24)),
                             padding: const EdgeInsets.all(7),
-                            child: kit(40)),
+                            child: kit(34)),
                       const SizedBox(width: 12),
                       Expanded(
                           child: Column(
@@ -388,7 +400,7 @@ class PlayerRow extends StatelessWidget {
                             Wrap(spacing: 6, children: [
                               Text('$pos', style: type(12, color, 800)),
                               Text('•  $status',
-                                  style: type(12, active ? mint : rose))
+                                  style: type(12, active ? mint : const Color(0xfffbbf24)))
                             ])
                           ])),
                       const SizedBox(width: 4),

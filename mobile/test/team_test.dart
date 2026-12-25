@@ -21,6 +21,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
         theme: fantasyTheme,
         home: BrowsePage(
+            showLegacyTeamPreview: true,
             api: api, clock: () => now, onLogout: () {}, onExpired: () {})));
     await t.pumpAndSettle();
     await tap(find.byKey(const Key('season')));

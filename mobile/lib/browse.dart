@@ -10,7 +10,10 @@ class BrowsePage extends StatefulWidget {
       this.sessionMessage,
       this.clock,
       this.name,
-      this.email});
+      this.email,
+      this.showLegacyTeamPreview = false});
+  // Kept solely for the existing isolated, in-memory preview and its tests.
+  final bool showLegacyTeamPreview;
   final DateTime Function()? clock;
   final String? name, email;
   final FantasyApi api;
@@ -37,14 +40,17 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   bool loadingWeek = false;
   int tab = 0;
   bool compact = false;
-  static const navOrder = [0, 1, 4, 2, 3];
+  List<int> get navOrder => widget.showLegacyTeamPreview
+      ? const [0, 1, 4, 2, 3]
+      : const [0, 1, 2, 3];
   final drafts = <int, _TeamDraft>{};
   Widget shortcut(int i, String title) => Expanded(
       child: FilledButton.icon(
           onPressed: () => navigate(i),
           style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              backgroundColor: i == 1 ? mint : panel,
+              minimumSize: const Size(0, 52),
+              backgroundColor: i == 1 ? mint : elevated,
               foregroundColor: i == 1 ? night : Colors.white),
           icon: Icon(icons[i], size: 20),
           label: Text(title, textAlign: TextAlign.center)));
@@ -169,6 +175,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       error = null;
       weekError = null;
     });
+    searchVersion++;
+    weekVersion++;
     if (id != null) {
       unawaited(loadWeek());
       unawaited(loadPlayers());
@@ -206,6 +214,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     setState(() {
       loadingPlayers = true;
       error = null;
+      failedAppend = false;
       if (!append && loadedQuery != query) {
         players = [];
         page = 1;
@@ -307,9 +316,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   }
 
   Widget section(String title, int i) => Row(children: [
-        Container(width: 4, height: 19, color: mint),
-        const SizedBox(width: 8),
-        Expanded(child: Text(title, style: type(19))),
+        Expanded(child: Text(title, style: type(20, Colors.white, 800))),
         TextButton(
             onPressed: () => navigate(i), child: const Text('View all  →'))
       ]);
@@ -338,7 +345,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                               style: type(22, Colors.white, 800)),
                           const SizedBox(height: 6),
                           Text(
-                              'Fixtures will appear when the next gameweek is scheduled.',
+                              'No future gameweek is available. Players are still available to browse.',
                               style: type(15)),
                           gap,
                           FilledButton.icon(
@@ -346,6 +353,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                               icon: const Icon(Icons.refresh),
                               label: const Text('Refresh'))
                         ])))),
+        if (tab == 0) shortcuts(),
         if (tab == 2)
           TextButton(
               onPressed: () => navigate(1), child: const Text('Browse players'))
@@ -370,7 +378,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         section('Upcoming fixtures', 2)
       ] else ...[
         gap,
-        Text('Match schedule', style: type(20)),
+        Text('Match schedule', style: type(20, Colors.white, 800)),
         gap
       ],
       if (fixtures.isEmpty)
@@ -389,7 +397,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                     child: Text(dateLabel(day(fixtures[i])),
                         style: type(14, muted)))
               ])),
-        FixtureRow(fixture: fixtures[i], compact: compact)
+        FixtureRow(fixture: fixtures[i], compact: compact || tab == 0)
       ]
     ];
   }
@@ -530,6 +538,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         gap,
         const Divider(color: line),
         const AppVersion(),
+        const SizedBox(height: 6),
+        Text('Free to play · No payments or wagering', style: type(13, muted, 500)),
         gap,
         OutlinedButton.icon(
             onPressed: widget.signingOut ? null : logout,
@@ -577,7 +587,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                               physics: const AlwaysScrollableScrollPhysics(),
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
                               children: [
                                 Row(children: [
                                   Expanded(
@@ -617,12 +627,17 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                   notice('No competitions are available yet.',
                                       loadCompetitions, 'Refresh competitions')
                                 else ...[
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
+                                  if (tab == 0) ...[
+                                    Text('Match centre', style: type(28, Colors.white, 800)),
+                                    const SizedBox(height: 12),
+                                  ],
                                   OutlinedButton(
                                       key: const Key('season'),
                                       onPressed: choose,
                                       style: OutlinedButton.styleFrom(
-                                          backgroundColor: panel,
+                                          backgroundColor: surface,
+                                          side: const BorderSide(color: line),
                                           shape: const RoundedRectangleBorder(
                                               borderRadius: radius),
                                           minimumSize: const Size(0, 48),
@@ -642,9 +657,11 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                       ])),
                                   if (season == null) ...[
                                     gap,
-                                    const AspectRatio(
-                                        aspectRatio: 1.75,
-                                        child: CustomPaint(painter: Stadium())),
+                                    const ClipRRect(
+                                        borderRadius: radius,
+                                        child: AspectRatio(
+                                            aspectRatio: 2.2,
+                                            child: CustomPaint(painter: Stadium()))),
                                     notice(
                                         'Choose a season to see fixtures and players.',
                                         choose,
