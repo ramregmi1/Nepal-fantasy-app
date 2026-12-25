@@ -65,6 +65,15 @@ class SquadValidator
             throw ValidationException::withMessages($result['errors']);
         }
 
-        return $result;
+        return $result + [
+            'season_id' => $seasonId,
+            'gameweek_id' => (int) $selection['gameweek_id'],
+            'players' => $players,
+            'starter_ids' => array_map('intval', $selection['starter_ids']),
+            'reserve_keeper_id' => (int) $selection['reserve_keeper_id'],
+            'outfield_bench_ids' => array_map('intval', $selection['outfield_bench_ids']),
+            'captain_id' => (int) $selection['captain_id'],
+            'vice_captain_id' => (int) $selection['vice_captain_id'],
+        ];
     }
 }

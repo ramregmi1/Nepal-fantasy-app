@@ -50,6 +50,13 @@ jobs:
           DB_DATABASE: ':memory:'
           NEPAL_FANTASY_EXPECT_TEST_DB: sqlite
         run: vendor/bin/pest
+      - name: PostgreSQL concurrent transfer requests (committed synthetic fixtures)
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_DATABASE: fantasy_test
+          NEPAL_FANTASY_CONCURRENCY: '1'
+        run: php tests/Concurrency/transfer-race.php
   mobile:
     runs-on: ubuntu-latest
     defaults:

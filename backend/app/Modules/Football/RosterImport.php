@@ -2,6 +2,7 @@
 
 namespace App\Modules\Football;
 
+use App\Modules\Squads\InitialSquadService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -75,6 +76,10 @@ class RosterImport
         try {
             DB::transaction(function () use ($clubs, $players, $season, $confirm) {
                 DB::table('seasons')->where('id', $season)->lockForUpdate()->first();
+                if (InitialSquadService::enabled()) {
+                    // Both preview and confirmation check the same locked authoritative prices.
+                    app(PilotRosterPricePolicy::class)->validateImport($season, array_values($players));
+                }
                 $ids = [];
                 foreach ($clubs as $code => $name) {
                     $key = ['season_id' => $season, 'source_id' => (string) $code];
