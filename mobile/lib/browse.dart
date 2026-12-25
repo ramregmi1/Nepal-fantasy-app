@@ -522,6 +522,13 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                         Text(widget.email!, style: type(14))
                     ])))),
         gap,
+        OutlinedButton.icon(
+            onPressed: widget.signingOut ? null : logout,
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+            style: OutlinedButton.styleFrom(
+                foregroundColor: rose, minimumSize: const Size(0, 52))),
+        gap,
         Text('Fantasy account', style: type(19)),
         gap,
         box(Column(children: [
@@ -574,12 +581,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         const SizedBox(height: 6),
         Text('Free to play · No payments or wagering', style: type(13, muted, 500)),
         gap,
-        OutlinedButton.icon(
-            onPressed: widget.signingOut ? null : logout,
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
-            style: OutlinedButton.styleFrom(
-                foregroundColor: rose, minimumSize: const Size(0, 52)))
+
       ];
   static const labels = ['Home', 'Players', 'Fixtures', 'Profile', 'Team'];
   static const icons = [
@@ -700,16 +702,6 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                         choose,
                                         'Choose season')
                                   ] else ...[
-                                    if (tab == 0 && !widget.showLegacyTeamPreview) ...[
-                                      gap,
-                                      box(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                        Text('My Fantasy Team', style: type(21, Colors.white, 800)),
-                                        Text('Create or restore your squad and manage transfers.', style: type(13, muted)),
-                                        const SizedBox(height: 12),
-                                        FilledButton.icon(onPressed: () => navigate(4),
-                                          icon: const Icon(Icons.sports_soccer), label: const Text('Open My Team')),
-                                      ])),
-                                    ],
                                     if (tab == 4 && !widget.showLegacyTeamPreview)
                                       TeamHub(key: ValueKey(season), api: widget.api, seasonId: season!,
                                         onExpired: () => handle(const ApiFailure(401, '')))
@@ -729,7 +721,9 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                       gap,
                                       ...scheduleCards()
                                     ],
-                                    if (tab != 2 && tab != 4) ...roster()
+                                    if (tab != 2 && tab != 4) ...roster(),
+                                    if (tab == 0 && !widget.showLegacyTeamPreview)
+                                      FilledButton.icon(onPressed: () => navigate(4), icon: const Icon(Icons.sports_soccer), label: const Text('Open My Team'))
                                   ]
                                 ]
                               ])))))));
