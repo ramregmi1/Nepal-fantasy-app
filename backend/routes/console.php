@@ -147,11 +147,12 @@ Artisan::command('football:seed-synthetic {--proof= : One-time local database ch
 })->purpose('Load the checked-in fictional competition for local browsing only');
 
 Artisan::command('squads:finalize-deadlines {--season= : Limit to one season}', function () {
-    if (! \App\Modules\Squads\InitialSquadService::enabled()) {
-        $this->error('Squad finalization is disabled outside explicitly enabled tests.');
+    $season = $this->option('season');
+    if (! \App\Modules\Squads\InitialSquadService::enabled()
+        && (! \App\Modules\Squads\InitialSquadService::localPilotConfigured() || $season === null)) {
+        $this->error('Squad finalization is disabled unless tests are enabled or an explicit local synthetic season is selected.');
         return 1;
     }
-    $season = $this->option('season');
     if ($season !== null && (! ctype_digit((string) $season) || (int) $season < 1)) {
         $this->error('Provide a positive season ID.');
         return 1;
@@ -177,7 +178,7 @@ Artisan::command('squads:finalize-deadlines {--season= : Limit to one season}', 
     }
     $this->info("Closed gameweek snapshots created: $created");
     return 0;
-})->purpose('Materialize missed deadline snapshots in explicitly enabled tests');
+})->purpose('Materialize missed deadline snapshots in explicitly enabled tests or an opted-in local synthetic season');
 
 \Illuminate\Support\Facades\Schedule::command('squads:finalize-deadlines')
     ->everyMinute()->when(fn () => \App\Modules\Squads\InitialSquadService::enabled());

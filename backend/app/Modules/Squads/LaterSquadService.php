@@ -12,7 +12,7 @@ final class LaterSquadService
 {
     public function transfer(Request $request, bool $commit, SquadValidator $validator, PilotSquadRules $rules, TransferRules $transfers, InitialSquadService $store): array
     {
-        abort_unless(InitialSquadService::enabled(), 503, 'Transfers are not yet available.');
+        abort_unless(InitialSquadService::enabled() || InitialSquadService::localPilotConfigured(), 503, 'Transfers are not yet available.');
         $input = $request->validate([
             'season_id' => 'required|integer|exists:seasons,id',
             'gameweek_id' => 'required|integer|min:1',
@@ -34,6 +34,7 @@ final class LaterSquadService
 
         return DB::transaction(function () use ($request, $commit, $validator, $rules, $transfers, $store, $input, $seasonId, $weekId, $userId, $requestHash) {
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
+            abort_unless(InitialSquadService::enabledForSeason($seasonId), 503, 'Squad changes are not available for this season.');
             $squad = DB::table('squads')->where('user_id', $userId)->where('season_id', $seasonId)->first();
             abort_unless($squad, 409, 'Save an initial selection first.');
             if ($commit) {
@@ -125,7 +126,7 @@ final class LaterSquadService
 
     public function captain(Request $request, InitialSquadService $store): array
     {
-        abort_unless(InitialSquadService::enabled(), 503, 'Captain changes are not yet available.');
+        abort_unless(InitialSquadService::enabled() || InitialSquadService::localPilotConfigured(), 503, 'Captain changes are not yet available.');
         $input = $request->validate([
             'season_id' => 'required|integer|exists:seasons,id', 'gameweek_id' => 'required|integer|min:1',
             'expected_version' => 'required|integer|min:1', 'captain_id' => 'required|integer|min:1',
@@ -136,6 +137,7 @@ final class LaterSquadService
         $userId = (int) $request->user()->id;
         return DB::transaction(function () use ($input, $seasonId, $weekId, $userId, $store) {
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
+            abort_unless(InitialSquadService::enabledForSeason($seasonId), 503, 'Squad changes are not available for this season.');
             $current = $store->load($userId, $seasonId);
             abort_unless($current && $current['gameweek_id'] === $weekId && ! $current['locked'], 409, 'Selection missing or locked.');
             $week = DB::table('gameweeks')->where('season_id', $seasonId)->where('id', $weekId)->first();

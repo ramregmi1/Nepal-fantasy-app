@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-it('previews and commits sequential transfers once, carries allowance, locks history and protects captain changes', function () {
+it('previews and commits sequential transfers once, carries allowance, locks history and protects captain changes', function (bool $local) {
     $this->travelTo(now()->setDate(2027, 1, 2)->setTime(12, 0, 0));
     $user = User::factory()->create();
     $token = $user->createToken('mobile:transfer', ['mobile'])->plainTextToken;
@@ -46,7 +46,17 @@ it('previews and commits sequential transfers once, carries allowance, locks his
     };
     $pair = fn ($out, $in) => ['outgoing_player_id' => $ids[$out], 'incoming_player_id' => $ids[$in]];
     $this->withToken($token)->postJson('/api/v1/transfers/preview', [])->assertServiceUnavailable();
-    config(['fantasy.initial_squad_persistence' => true]);
+    if ($local) {
+        app()->instance('env', 'local');
+        config(['app.debug' => true, 'app.url' => 'http://localhost:8001',
+            'fantasy.local_synthetic_squad_season_id' => $season]);
+        $this->getJson("/api/v1/squad?season_id=$season")->assertServiceUnavailable();
+        DB::table('competitions')->where('id', $competition)->update(['is_synthetic' => true]);
+        $this->getJson("/api/v1/squad?season_id=$season")->assertServiceUnavailable();
+        DB::table('seasons')->where('id', $season)->update(['is_synthetic' => true]);
+    } else {
+        config(['fantasy.initial_squad_persistence' => true]);
+    }
     $this->putJson('/api/v1/squad', $payload)->assertOk();
     $next = $replace($payload, [$pair(7,15)], $weeks[1], 0);
     $this->postJson('/api/v1/transfers/preview', $next)->assertConflict(); // first round still unlocked
@@ -108,4 +118,4 @@ it('previews and commits sequential transfers once, carries allowance, locks his
     $this->travelTo(now()->setTime(12,15,0));
     $this->postJson('/api/v1/transfers/preview', array_replace($extra, ['expected_version' => 2]))->assertConflict();
     $this->travelBack();
-});
+})->with([false, true]);
