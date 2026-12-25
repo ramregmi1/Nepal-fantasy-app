@@ -145,3 +145,39 @@ Artisan::command('football:seed-synthetic {--proof= : One-time local database ch
 
     return 0;
 })->purpose('Load the checked-in fictional competition for local browsing only');
+
+Artisan::command('squads:finalize-deadlines {--season= : Limit to one season}', function () {
+    if (! \App\Modules\Squads\InitialSquadService::enabled()) {
+        $this->error('Squad finalization is disabled outside explicitly enabled tests.');
+        return 1;
+    }
+    $season = $this->option('season');
+    if ($season !== null && (! ctype_digit((string) $season) || (int) $season < 1)) {
+        $this->error('Provide a positive season ID.');
+        return 1;
+    }
+    $finalizer = app(\App\Modules\Squads\SquadRoundFinalizer::class);
+    $rules = app(\App\Modules\Squads\TransferRules::class);
+    $created = 0;
+    try {
+        if ($season !== null) {
+            $created = $finalizer->finalizeSeason((int) $season, $rules);
+        } else {
+            DB::table('seasons')->whereExists(fn ($q) => $q->selectRaw('1')
+                ->from('squads')->whereColumn('squads.season_id', 'seasons.id'))
+                ->chunkById(100, function ($seasons) use ($finalizer, $rules, &$created) {
+                    foreach ($seasons as $row) {
+                        $created += $finalizer->finalizeSeason((int) $row->id, $rules);
+                    }
+                });
+        }
+    } catch (\DomainException $e) {
+        $this->error($e->getMessage());
+        return 1;
+    }
+    $this->info("Closed gameweek snapshots created: $created");
+    return 0;
+})->purpose('Materialize missed deadline snapshots in explicitly enabled tests');
+
+\Illuminate\Support\Facades\Schedule::command('squads:finalize-deadlines')
+    ->everyMinute()->when(fn () => \App\Modules\Squads\InitialSquadService::enabled());

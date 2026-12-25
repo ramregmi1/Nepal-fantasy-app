@@ -62,7 +62,7 @@ final class LaterSquadService
                 $next = DB::table('gameweeks')->where('season_id', $seasonId)->where(function ($q) use ($prior) {
                     $q->where('deadline', '>', $prior->deadline)->orWhere(fn ($tie) => $tie->where('deadline', $prior->deadline)->where('id', '>', $prior->gameweek_id));
                 })->orderBy('deadline')->orderBy('id')->first();
-                abort_unless($next && (int) $next->id === $weekId, 409, 'Sequential rollover required; skipped rounds are not yet supported.');
+                abort_unless($next && (int) $next->id === $weekId, 409, 'Sequential rollover required; wait for missed deadlines to be finalized.');
                 $start = $remaining = $transfers->allowance((int) $prior->free_transfers_remaining);
                 $count = $deduction = 0;
             }
