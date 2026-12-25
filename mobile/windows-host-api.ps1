@@ -14,3 +14,13 @@ function Assert-HostApiResponse {
         throw 'Unexpected JSON response'
     }
 }
+
+function Enable-EmulatorReverse {
+    param([string]$adb, [string]$EmulatorId)
+    $routes = & $adb -s $EmulatorId reverse --list
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect adb reverse routes.' }
+    if (!($routes -match '\s+tcp:8000\s+tcp:8000\s*$')) {
+        & $adb -s $EmulatorId reverse --no-rebind tcp:8000 tcp:8000
+        if ($LASTEXITCODE -ne 0) { throw 'Could not map emulator port 8000. Check adb reverse --list for conflicts.' }
+    }
+}

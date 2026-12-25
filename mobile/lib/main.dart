@@ -130,9 +130,10 @@ class _SessionGateState extends State<SessionGate> {
       await storage.write(key: loginAttemptKey, value: '$attempt');
       final value = await client.signIn(idToken, installation,
           attempt: attempt, nonce: const Uuid().v4(), onSlow: () {
-        if (mounted)
+        if (mounted) {
           setState(() => message =
               'Sign-in is taking longer than expected. Retrying safely…');
+        }
       });
       message = null;
       client.token = value;

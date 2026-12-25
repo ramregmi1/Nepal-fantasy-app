@@ -28,3 +28,29 @@ $null = [System.Management.Automation.Language.Parser]::ParseFile(
     [ref]$tokens, [ref]$parseErrors)
 if ($parseErrors.Count -ne 0) { throw 'Synthetic seed wrapper has PowerShell syntax errors.' }
 Write-Host 'Synthetic seed wrapper syntax checked.'
+
+# Exercise adb argument handling without changing any attached device.
+function Invoke-FakeAdb {
+    $global:LASTEXITCODE = 0
+    if (($args -join ' ') -eq '-s emulator-5556 reverse --list') {
+        return $script:route
+    }
+    if (($args -join ' ') -ne '-s emulator-5556 reverse --no-rebind tcp:8000 tcp:8000') {
+        throw 'Unexpected adb invocation'
+    }
+    $script:attempts++
+    if ($script:route) { $global:LASTEXITCODE = 1 }
+}
+$script:attempts = 0
+$script:route = 'emulator-5556 tcp:8000 tcp:8000'
+Enable-EmulatorReverse Invoke-FakeAdb emulator-5556
+if ($script:attempts -ne 0) { throw 'Existing mapping should be reused' }
+$script:route = ''
+Enable-EmulatorReverse Invoke-FakeAdb emulator-5556
+if ($script:attempts -ne 1) { throw 'Expected one reverse command' }
+$script:route = 'emulator-5556 tcp:8000 tcp:8080'
+$rejected = $false
+try { Enable-EmulatorReverse Invoke-FakeAdb emulator-5556 } catch { $rejected = $true }
+if (!$rejected) { throw 'Conflicting route accepted' }
+$global:LASTEXITCODE = 0
+Write-Host 'Mock emulator forwarding checks passed.'

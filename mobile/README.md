@@ -170,3 +170,25 @@ montage previews/{login,home,players,fixtures}.png -tile 4x1 -geometry 360x+5+5 
 ```
 
 The local Linux runner has no Android SDK. Check the PR mobile job for the debug build. On a signed Android device follow the checklist above, verify the version on Profile, cancel and confirm sign-out, and check accessibility with TalkBack. Live OAuth, staging, performance and physical Android acceptance remain open.
+
+## UI V2 · Account 2 handoff
+
+Branch `feature/phase3-mobile-ui-v2` targets develop. The other account integrated #26 and #28 into the separate #25 branch. Coordinate before combining changes to the Flutter entry point, API and navigation. This branch uses the current develop API only.
+
+### Windows emulator timeout
+
+From mobile in Windows PowerShell with the saved Mobile Server Web client ID, an online Google Play emulator and Laravel on host loopback, run
+
+```powershell
+flutter pub get --enforce-lockfile
+.\windows-ready.ps1 -Mode Run -EmulatorId emulator-5556 -ReversePort
+```
+
+Use the ID in `flutter devices` if it changes. The optional switch checks the unauthenticated host endpoint for JSON 401 and maps device TCP 8000 to Windows TCP 8000 via adb. Existing identical routes are reused. Conflicting routes fail without replacement. Run again after an emulator restart. Without the switch, Run keeps the 10.0.2.2 route. Host checks cannot prove authenticated requests from Android.
+
+### Changes and checks
+
+- UI-6 retries transient GET timeouts, HTTP client failures and 502/503/504 once after 350 ms. Each attempt has a 15 s timeout. A Retry-After header prevents the immediate status retry. Auth requests keep their existing policy. Current matching results remain in memory during refresh and are labeled on failure. A cold start still needs network access.
+- UI-7 updates typography, navigation and button contrast. UI-8 includes Home shortcuts, countdown and a [season without a future deadline](previews/no-deadline.png). UI-9 updates dated fixtures, crests and position-coded player cards. UI-10 adds session-only compact cards in Profile, loading placeholders and [timeout recovery](previews/error.png).
+- Linux verification passed all 34 Flutter tests, the standalone screenshot run and PowerShell 7 host checks with mocked adb mapping. See Actions for Windows and Android builds. Screenshots are Flutter test renders with synthetic responses. Live Windows forwarding, phone testing and OAuth remain unverified here.
+- Verify on device by choosing the synthetic test season and opening Players. A season with no future deadline can still show players. Disconnect the test network during refresh and check that loaded results remain, then reconnect and tap Retry. No database changes required.

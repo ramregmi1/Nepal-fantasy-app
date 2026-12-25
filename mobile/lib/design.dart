@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'stadium.dart';
 
-const night = Color(0xff081426),
-    panel = Color(0xff102440),
-    mint = Color(0xff36e6ae),
+const night = Color(0xff060f20),
+    panel = Color(0xff102039),
+    mint = Color(0xff55f3b4),
     muted = Color(0xffacbed4),
     rose = Color(0xfffb7185),
     line = Color(0xff243750);
@@ -12,6 +12,8 @@ const radius = BorderRadius.all(Radius.circular(16));
 TextStyle type(double size,
         [Color color = Colors.white, double weight = 700]) =>
     TextStyle(
+        fontFamily: 'Manrope',
+        fontFamilyFallback: const ['Nepali'],
         fontSize: size,
         color: color,
         height: 1.25,
@@ -29,13 +31,21 @@ final fantasyTheme = ThemeData(
         error: rose,
         outline: line),
     navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xff0d1b31),
-        indicatorColor: mint.withAlpha(40),
-        height: 74,
+        backgroundColor: const Color(0xff0e1e35),
+        indicatorColor: mint,
+        height: 76,
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
-            type(12, states.contains(WidgetState.selected) ? mint : muted)),
+            type(13, states.contains(WidgetState.selected) ? mint : muted)),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? mint : muted))),
+            color: states.contains(WidgetState.selected) ? night : muted))),
+    filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 50),
+            textStyle: type(16),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14)))),
+    textButtonTheme:
+        TextButtonThemeData(style: TextButton.styleFrom(textStyle: type(14))),
     inputDecorationTheme: const InputDecorationTheme(
         filled: true,
         fillColor: panel,
@@ -99,16 +109,16 @@ class SignInPage extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       const Brand(),
-                                      const SizedBox(height: 38),
-                                      Text('Your Game.\nYour Team.',
+                                      const SizedBox(height: 52),
+                                      Text('Nepali football.',
                                           style: type(44, Colors.white, 800)
                                               .copyWith(height: 1.06)),
-                                      Text('Your Nepal.',
+                                      Text('Your way.',
                                           style: type(44, mint, 800)
                                               .copyWith(height: 1.06))
                                     ])),
                             const AspectRatio(
-                                aspectRatio: 1.3,
+                                aspectRatio: 1.13,
                                 child: CustomPaint(painter: Stadium())),
                             Padding(
                                 padding:
@@ -117,7 +127,7 @@ class SignInPage extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
-                                      Text('Follow Nepali football',
+                                      Text('Welcome to Nepal Fantasy',
                                           textAlign: TextAlign.center,
                                           style: type(22)),
                                       const SizedBox(height: 6),

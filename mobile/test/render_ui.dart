@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -36,12 +37,13 @@ const names = [
 FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
     baseUrl: 'https://example.invalid/api/v1',
     client: MockClient((r) async {
-      if (mode == 'error') return http.Response('', 503);
-      if (mode == 'loading')
+      if (mode == 'error') throw TimeoutException('simulated');
+      if (mode == 'loading') {
         await Future<void>.delayed(const Duration(seconds: 2));
+      }
       final path = r.url.path;
       if (path.endsWith('current')) onWeek?.call();
-      final Object? data = path.endsWith('competitions')
+      final Object data = path.endsWith('competitions')
           ? [
               for (int i = 0; i < 3; i++)
                 {
@@ -88,7 +90,7 @@ FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
                 ];
       return http.Response(
           jsonEncode({
-            'data': data,
+            'data': mode == 'expired' && path.endsWith('current') ? null : data,
             'meta': {'current_page': 1, 'last_page': 1}
           }),
           200);
@@ -184,6 +186,8 @@ void main() {
     await shot(t, 'profile');
     await tap(find.text('Sign out'));
     await shot(t, 'logout');
+    await browse('expired');
+    await shot(t, 'no-deadline');
     await browse('empty');
     await tap(find.text('Players'));
     await t.enterText(find.byType(TextField), 'abc');
@@ -191,6 +195,8 @@ void main() {
     await t.pumpAndSettle();
     await shot(t, 'empty');
     await browse('error');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
     await shot(t, 'error');
     await browse('loading');
     await shot(t, 'loading');

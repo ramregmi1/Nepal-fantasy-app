@@ -31,9 +31,29 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   String? error;
   String? weekError;
   bool loading = true;
+  bool failedAppend = false;
+  (int, String, String?)? loadedQuery;
   bool loadingPlayers = false;
   bool loadingWeek = false;
   int tab = 0;
+  bool compact = false;
+  Widget shortcut(int i, String title) => Expanded(
+      child: FilledButton.icon(
+          onPressed: () => navigate(i),
+          style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              backgroundColor: i == 1 ? mint : panel,
+              foregroundColor: i == 1 ? night : Colors.white),
+          icon: Icon(icons[i], size: 20),
+          label: Text(title, textAlign: TextAlign.center)));
+  Widget shortcuts() => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(children: [
+        shortcut(1, 'Find players'),
+        const SizedBox(width: 10),
+        shortcut(2, 'Schedule')
+      ]));
+
   Timer? tick;
   List<Map<String, dynamic>> preview = [];
   DateTime get now => widget.clock?.call() ?? DateTime.now().toUtc();
@@ -42,8 +62,11 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   void schedule() {
     tick?.cancel();
     final remaining = deadline?.difference(now);
-    if (remaining == null || remaining.isNegative || remaining == Duration.zero)
+    if (remaining == null ||
+        remaining.isNegative ||
+        remaining == Duration.zero) {
       return;
+    }
     tick = Timer(
         remaining > const Duration(minutes: 1)
             ? const Duration(minutes: 1)
@@ -60,8 +83,13 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !widget.signingOut)
-      unawaited(loadWeek());
+    if (state == AppLifecycleState.resumed && !widget.signingOut) {
+      if (competitions == null && !loading) {
+        unawaited(loadCompetitions());
+      } else if (season != null) {
+        unawaited(loadWeek());
+      }
+    }
   }
 
   int page = 1, lastPage = 1, searchVersion = 0, weekVersion = 0;
@@ -92,7 +120,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     }
     final message =
         e is ApiFailure ? e.message : 'Unable to load data. Please retry.';
-    if (mounted)
+    if (mounted) {
       setState(() {
         if (week) {
           weekError = message;
@@ -100,6 +128,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
           error = message;
         }
       });
+    }
   }
 
   int catalogueVersion = 0;
@@ -111,13 +140,15 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     });
     try {
       final data = await widget.api.competitions();
-      if (mounted && request == catalogueVersion)
+      if (mounted && request == catalogueVersion) {
         setState(() => competitions = data);
+      }
     } catch (e) {
       if (mounted && request == catalogueVersion) handle(e);
     } finally {
-      if (mounted && request == catalogueVersion)
+      if (mounted && request == catalogueVersion) {
         setState(() => loading = false);
+      }
     }
   }
 
@@ -159,19 +190,21 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted && version == weekVersion) handle(e, week: true);
     } finally {
-      if (mounted && version == weekVersion)
+      if (mounted && version == weekVersion) {
         setState(() => loadingWeek = false);
+      }
     }
   }
 
   Future<void> loadPlayers({bool append = false}) async {
     final id = season;
     if (id == null) return;
+    final query = (id, search.text.trim(), position);
     final version = ++searchVersion;
     setState(() {
       loadingPlayers = true;
       error = null;
-      if (!append) {
+      if (!append && loadedQuery != query) {
         players = [];
         page = 1;
         lastPage = 1;
@@ -182,18 +215,24 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
           .players(id, search.text.trim(), position, append ? page + 1 : 1);
       if (mounted && version == searchVersion) {
         setState(() {
+          loadedQuery = query;
           players = append ? [...players, ...value.players] : value.players;
-          if (!append && position == null && search.text.trim().isEmpty)
+          if (!append && position == null && search.text.trim().isEmpty) {
             preview = players.take(3).toList();
+          }
           page = value.page;
           lastPage = value.lastPage;
         });
       }
     } catch (e) {
-      if (mounted && version == searchVersion) handle(e);
+      if (mounted && version == searchVersion) {
+        failedAppend = append;
+        handle(e);
+      }
     } finally {
-      if (mounted && version == searchVersion)
+      if (mounted && version == searchVersion) {
         setState(() => loadingPlayers = false);
+      }
     }
   }
 
@@ -265,16 +304,50 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   }
 
   Widget section(String title, int i) => Row(children: [
+        Container(width: 4, height: 19, color: mint),
+        const SizedBox(width: 8),
         Expanded(child: Text(title, style: type(19))),
         TextButton(
             onPressed: () => navigate(i), child: const Text('View all  →'))
       ]);
   List<Widget> scheduleCards() {
     if (loadingWeek && gameweek == null) return [const Skeleton()];
-    if (weekError != null) return [notice(weekError!, loadWeek)];
+    if (weekError != null && gameweek == null) {
+      return [notice(weekError!, loadWeek)];
+    }
     final week = gameweek;
-    if (week == null)
-      return [notice('No upcoming deadline', loadWeek, 'Refresh')];
+    if (week == null) {
+      return [
+        ClipRRect(
+            borderRadius: radius,
+            child: CustomPaint(
+                painter: const Stadium(),
+                child: Container(
+                    color: night.withAlpha(145),
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.calendar_month_outlined,
+                              color: mint, size: 30),
+                          gap,
+                          Text('No upcoming deadline',
+                              style: type(22, Colors.white, 800)),
+                          const SizedBox(height: 6),
+                          Text(
+                              'Fixtures will appear when the next gameweek is scheduled.',
+                              style: type(15)),
+                          gap,
+                          FilledButton.icon(
+                              onPressed: loadWeek,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Refresh'))
+                        ])))),
+        if (tab == 2)
+          TextButton(
+              onPressed: () => navigate(1), child: const Text('Browse players'))
+      ];
+    }
     final fixtures = List<Map>.from(week['fixtures'] ?? []);
     DateTime kickoff(Map f) =>
         DateTime.tryParse('${f['kickoff']}') ?? DateTime.utc(9999);
@@ -285,8 +358,18 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     });
     String day(Map f) => nepalTime(f['kickoff']).split(' · ').first;
     return [
+      if (weekError != null)
+        notice('Showing the last schedule. ${weekError!}', loadWeek),
+      if (loadingWeek) const LinearProgressIndicator(),
       WeekBanner(week: week, remaining: deadline?.difference(now)),
-      if (tab == 0) section('Upcoming fixtures', 2) else gap,
+      if (tab == 0) ...[
+        shortcuts(),
+        section('Upcoming fixtures', 2)
+      ] else ...[
+        gap,
+        Text('Match schedule', style: type(20)),
+        gap
+      ],
       if (fixtures.isEmpty)
         notice('No fixtures scheduled yet.', loadWeek, 'Refresh'),
       for (int i = 0;
@@ -295,8 +378,15 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         if (i == 0 || day(fixtures[i]) != day(fixtures[i - 1]))
           Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 8),
-              child: Text(dateLabel(day(fixtures[i])), style: type(13, muted))),
-        FixtureRow(fixture: fixtures[i])
+              child: Row(children: [
+                const Icon(Icons.calendar_today_outlined,
+                    size: 16, color: mint),
+                const SizedBox(width: 8),
+                Flexible(
+                    child: Text(dateLabel(day(fixtures[i])),
+                        style: type(14, muted)))
+              ])),
+        FixtureRow(fixture: fixtures[i], compact: compact)
       ]
     ];
   }
@@ -344,15 +434,17 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         ]),
         gap
       ],
-      for (final item in items) PlayerRow(player: item),
+      for (final item in items) PlayerRow(player: item, compact: compact),
       if (home && filtered && items.isEmpty)
         notice('Browse the player list', () => navigate(1), 'Open players')
-      else if (!home || items.isEmpty) ...[
+      else if (!home ||
+          items.isEmpty ||
+          (error != null && !filtered && !failedAppend)) ...[
         if (loadingPlayers)
-          const Skeleton()
+          items.isEmpty ? const Skeleton() : const LinearProgressIndicator()
         else if (error != null)
-          notice(error!,
-              () => loadPlayers(append: players.isNotEmpty && page < lastPage))
+          notice(items.isEmpty ? error! : 'Showing saved results. ${error!}',
+              () => loadPlayers(append: failedAppend))
         else if (items.isEmpty)
           filtered
               ? notice('No players match your search.',
@@ -387,19 +479,51 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
 
   List<Widget> profile() => [
         gap,
+        ClipRRect(
+            borderRadius: radius,
+            child: CustomPaint(
+                painter: const Stadium(),
+                child: Container(
+                    padding: const EdgeInsets.all(22),
+                    color: night.withAlpha(152),
+                    child: Column(children: [
+                      const CircleAvatar(
+                          radius: 34,
+                          backgroundColor: mint,
+                          child: Icon(Icons.person_outline,
+                              size: 38, color: night)),
+                      gap,
+                      Text(widget.name ?? 'Signed in with Google',
+                          style: type(20, Colors.white, 800)),
+                      if (widget.email != null)
+                        Text(widget.email!, style: type(14))
+                    ])))),
+        gap,
+        Text('Preferences', style: type(19)),
+        gap,
         box(Column(children: [
-          const CircleAvatar(
-              radius: 34,
-              backgroundColor: mint,
-              child: Icon(Icons.person_outline, size: 38, color: night)),
-          gap,
-          Text(widget.name ?? 'Signed in with Google', style: type(19)),
-          if (widget.email != null) Text(widget.email!, style: type(14, muted))
+          ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.emoji_events_outlined, color: mint),
+              title: const Text('Competition & season'),
+              subtitle: Text(choices[season] ?? 'Choose a season on Home',
+                  style: type(14, muted)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: choices.isEmpty ? () => navigate(0) : choose),
+          const Divider(color: line),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Compact cards'),
+              subtitle: const Text('Players and fixtures this session'),
+              value: compact,
+              onChanged: (v) => setState(() => compact = v)),
+          const Divider(color: line),
+          const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.schedule, color: mint),
+              title: Text('Nepal time'),
+              subtitle: Text('UTC +05:45'))
         ])),
-        gap,
-        Text('Competition & season', style: type(14, muted)),
-        gap,
-        Text(choices[season] ?? 'Choose a season on Home', style: type(17)),
         gap,
         const Divider(color: line),
         const AppVersion(),
@@ -477,9 +601,10 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                 else if (loading)
                                   const Skeleton()
                                 else if (competitions == null)
-                                  notice(
-                                      error ?? 'Could not load competitions.',
-                                      loadCompetitions)
+                                  Recovery(
+                                      message: error ??
+                                          'Could not load competitions.',
+                                      retry: loadCompetitions)
                                 else if (choices.isEmpty)
                                   notice('No competitions are available yet.',
                                       loadCompetitions, 'Refresh competitions')
@@ -489,6 +614,9 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                       key: const Key('season'),
                                       onPressed: choose,
                                       style: OutlinedButton.styleFrom(
+                                          backgroundColor: panel,
+                                          shape: const RoundedRectangleBorder(
+                                              borderRadius: radius),
                                           minimumSize: const Size(0, 48),
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 14)),
@@ -507,7 +635,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                   if (season == null) ...[
                                     gap,
                                     const AspectRatio(
-                                        aspectRatio: 1.45,
+                                        aspectRatio: 1.75,
                                         child: CustomPaint(painter: Stadium())),
                                     notice(
                                         'Choose a season to see fixtures and players.',
