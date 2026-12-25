@@ -235,3 +235,22 @@ The premium render test captures actual Flutter widget output at 390×844 into `
 Phase 3 API remains limited to existing competitions, current-gameweek and player data with existing sign-in/logout. A null current week is not a historical fixture feed: display the honest empty schedule while player browsing remains usable. Independent historical fixtures require separate backend integration and approval. Prices, player status, deadlines and matches are server supplied; there are no fabricated live points, rank, scores, odds or ownership figures.
 
 No database migration, backend edit, credential change, merge, deployment or emulator install is performed. Owner must approve before installing or replacing their existing APK.
+
+### Verified final render evidence
+
+Runtime commit `92f43ec` passed [Phase checks](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51807943149): Flutter analysis (no issues), Flutter widget suite, debug APK, PostgreSQL and SQLite suites, and Windows readiness. This evidence-only commit adds the PNGs captured by `test/premium_render_test.dart`; no Dart changes follow the verified revision. All 12 images were visually inspected at 390×844. **All content in these screenshots is fictional/synthetic**, including the sample account, football names and dates; the test-only header may not appear in every captured frame. These are actual Flutter widget renders, not mockups or live device/OAuth acceptance. The previous V2 renders remain in `previews/` for comparison.
+
+- [splash (synthetic preview)](previews/premium-synthetic/splash.png)
+- [sign-in (synthetic preview)](previews/premium-synthetic/sign-in.png)
+- [season-picker (synthetic preview)](previews/premium-synthetic/season-picker.png)
+- [home (synthetic preview)](previews/premium-synthetic/home.png)
+- [players (synthetic preview)](previews/premium-synthetic/players.png)
+- [player-detail (synthetic preview)](previews/premium-synthetic/player-detail.png)
+- [fixtures (synthetic preview)](previews/premium-synthetic/fixtures.png)
+- [profile (synthetic preview)](previews/premium-synthetic/profile.png)
+- [no-deadline (synthetic preview)](previews/premium-synthetic/no-deadline.png)
+- [empty-players (synthetic preview)](previews/premium-synthetic/empty-players.png)
+- [loading (synthetic preview)](previews/premium-synthetic/loading.png)
+- [connection-error (synthetic preview)](previews/premium-synthetic/connection-error.png)
+
+Open Phase 3 acceptance gates: live Google sign-in, real Android device usability, and independent schedule API integration when separately approved. No app was installed.
