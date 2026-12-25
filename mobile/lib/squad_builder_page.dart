@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'draft/pitch.dart' show PitchLines;
-import 'squad_contract.dart';
 import 'squad_editor.dart';
 import 'squad_session.dart';
 
@@ -280,8 +279,8 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       const SizedBox(height: 10),
       Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
         padding: const EdgeInsets.all(8), child: Column(children: [
-          const Row(children: [
-            for (final label in ['Reserve GK', 'Sub 1', 'Sub 2', 'Sub 3'])
+          Row(children: [
+            for (final label in const ['Reserve GK', 'Sub 1', 'Sub 2', 'Sub 3'])
               Expanded(child: Center(child: Text(label, style: TextStyle(fontSize: 10)))),
           ]),
           Row(children: [slot(gk, 'GK', reserve: true),
@@ -348,7 +347,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
             Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white)),
             Text('${_credits(balance)} credits left', style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white)),
             if (mode == SquadEditMode.initial) const Text('Unlimited initial changes', style: TextStyle(color: Colors.white70))
-            else if (sameRound && saved != null) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
+            else if (sameRound) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
                 style: const TextStyle(color: Colors.white70))
             else if (!locked) const Text('Allowance confirmed in server preview', style: TextStyle(color: Colors.white70)),
           ]),
