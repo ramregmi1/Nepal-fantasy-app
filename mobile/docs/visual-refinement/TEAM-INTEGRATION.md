@@ -5,3 +5,5 @@ This branch connects the premium design to the existing Phase 4C server contract
 The schedule backend's current gameweek endpoint is compatible; historical fixture browsing and published scoring endpoints are independent tasks. Points & rankings shows an explicit unavailable state because no published mobile scoring/leaderboard API exists. Profile includes team, points availability, rules, season, session security, preferences and logout. No new OAuth fields.
 
 For real local testing use the separately reviewed synthetic-only backend branch, on a separate database/Compose project, with its explicit opt-in. No production gate is changed in this mobile branch. The test-only backend remains compatible. No database migrations are introduced by this branch. Do not overwrite an installed app or merge without owner approval.
+
+The separate cross-stack CI workflow checks out the pinned local-pilot backend commit 3746ff6eb088e3837ee645d8492f87c599af5695 into a disposable runner, then runs the new mobile client's real HTTP tests against PostgreSQL with ephemeral fixture tokens. It does not contact the owner's machine or Google.
