@@ -104,7 +104,7 @@ void main() {
           email: 'demo@example.invalid',
           onLogout: () {},
           onExpired: () {}));
-      expect(find.text('Team'), findsNothing);
+      expect(find.text('Team'), findsOneWidget);
       if (mode == 'error') return;
       await tap(find.byKey(const Key('season')));
       if (mode == 'normal') await capture('season-picker');

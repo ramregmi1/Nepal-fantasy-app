@@ -92,6 +92,26 @@ class _Kit extends CustomPainter {
   bool shouldRepaint(_Kit oldDelegate) => color != oldDelegate.color || pattern != oldDelegate.pattern;
 }
 
+class ClubKit extends StatelessWidget {
+  const ClubKit(this.club, {super.key, this.badge, this.size = 40});
+  final String club;
+  final String? badge;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final index = club.codeUnits.fold<int>(0, (a, b) => (a * 31 + b) % 4);
+    return SizedBox(width: size + 6, height: size,
+      child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+        CustomPaint(size: Size.square(size), painter: _Kit(shirts[index], index)),
+        if (badge != null) Positioned(left: 0, top: 0, child: Container(
+          width: 22, height: 22, alignment: Alignment.center,
+          decoration: BoxDecoration(color: navy, shape: BoxShape.circle,
+              border: Border.all(color: Colors.white60)),
+          child: Text(badge!, style: ui.type(10, Colors.white, 800))))
+      ]));
+  }
+}
+
 class Shirt extends StatelessWidget {
   const Shirt(this.player, {super.key, this.badge, this.size = 42});
   final Player player;
