@@ -383,19 +383,26 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
             icon: const Icon(Icons.refresh)),
       ]),
       body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620),
-        child: ListView(padding: const EdgeInsets.fromLTRB(14, 10, 14, 24), children: [
-          if (busy) const LinearProgressIndicator(),
-          if (notice != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(notice!, style: const TextStyle(color: Colors.teal))),
-          if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-          if (pending != null && uncertain) ...[
-            const Text('Transfer outcome unknown. Retry the exact request to avoid a second charge.'),
-            FilledButton(onPressed: busy ? null : () => confirmTransfer(pending), child: const Text('Retry same transfer')),
-            TextButton(onPressed: busy ? null : abandon, child: const Text('Leave preview')),
-          ] else if (!busy && (e == null || session.requiresRefresh))
-            OutlinedButton(onPressed: load, child: const Text('Refresh from server')),
-          if (e != null && workspace != null) content(),
-        ]),
+        child: Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (busy) const LinearProgressIndicator(),
+            if (notice != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(notice!, style: const TextStyle(color: Colors.teal))),
+            if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            if (pending != null && uncertain) ...[
+              const Text('Transfer outcome unknown. Retry the exact request to avoid a second charge.'),
+              FilledButton(onPressed: busy ? null : () => confirmTransfer(pending), child: const Text('Retry same transfer')),
+              TextButton(onPressed: busy ? null : abandon, child: const Text('Leave preview')),
+            ] else if (!busy && (e == null || session.requiresRefresh))
+              OutlinedButton(onPressed: load, child: const Text('Refresh from server')),
+            Expanded(child: ListView(
+              key: ValueKey(picking),
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [if (e != null && workspace != null) content()],
+            )),
+          ]),
+        ),
       ))),
       bottomNavigationBar: e == null || uncertain ? null : SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
