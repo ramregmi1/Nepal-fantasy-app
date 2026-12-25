@@ -1,0 +1,86 @@
+{
+  "match": "SYNTHETIC hand-calculated example",
+  "roster": [
+    {
+      "id": 1,
+      "position": "GK"
+    },
+    {
+      "id": 2,
+      "position": "MID"
+    },
+    {
+      "id": 3,
+      "position": "DEF"
+    }
+  ],
+  "events": [
+    {
+      "event": {
+        "player_id": 1,
+        "type": "minutes_played",
+        "value": 90,
+        "minute": null
+      },
+      "occurrences": 1
+    },
+    {
+      "event": {
+        "player_id": 1,
+        "type": "saves",
+        "value": 3,
+        "minute": null
+      },
+      "occurrences": 1
+    },
+    {
+      "event": {
+        "player_id": 1,
+        "type": "penalty_saved",
+        "value": 1,
+        "minute": 20
+      },
+      "occurrences": 1
+    },
+    {
+      "event": {
+        "player_id": 2,
+        "type": "minutes_played",
+        "value": 90,
+        "minute": null
+      },
+      "occurrences": 1
+    },
+    {
+      "event": {
+        "player_id": 2,
+        "type": "goal",
+        "value": 1,
+        "minute": 42
+      },
+      "occurrences": 1
+    },
+    {
+      "event": {
+        "player_id": 3,
+        "type": "minutes_played",
+        "value": 60,
+        "minute": null
+      },
+      "occurrences": 1
+    }
+  ],
+  "context": {
+    "complete": true,
+    "goals_conceded": {
+      "1": 0,
+      "2": 0,
+      "3": 2
+    }
+  },
+  "expected": {
+    "1": 12,
+    "2": 8,
+    "3": 1
+  }
+}
