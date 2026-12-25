@@ -216,7 +216,11 @@ Based on develop at `deaf0b6` (merged UI V2). Retain earlier contributions, loca
 
 Use Nepal Fantasy’s own navy/crimson/mint identity, locally licensed Manrope and Devanagari fonts, fictional shirt/crest treatments and original Himalayan stadium drawing. No external platform artwork or proprietary interface reproductions.
 
-### Test and preview
+### Visual review and test
+
+Official visual references reviewed: FPL feature graphic, [UEFA Gaming store screenshots](https://play.google.com/store/apps/details?id=com.uefa.eurofantasy), FotMob and OneFootball store screenshots, and Team11's match selection graphic. The initial hosted render (475e56d) was visually inspected across all 12 screens. The follow-up improves the synthetic label, compact fixture initials, full-width loading placeholder and sign-in artwork proportions. No reference artwork included.
+
+[First successful Phase checks run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51807311620): Flutter analysis, Flutter tests, debug APK, Windows readiness, and both disposable backend suites passed on 475e56d. The follow-up is subject to fresh CI.
 
 From mobile with Flutter 3.29.3:
 ```sh

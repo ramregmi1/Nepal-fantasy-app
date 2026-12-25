@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 Widget box(Widget child) => Container(
+    width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(color: surface, borderRadius: radius, border: Border.all(color: line)),
     child: child);
@@ -228,7 +229,13 @@ class FixtureRow extends StatelessWidget {
     ][name.codeUnits.fold(0, (a, b) => a + b) % 5];
     return Expanded(
         child: Column(children: [
-      if (!compact)
+      if (compact)
+        Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            decoration: BoxDecoration(
+                color: color.withAlpha(24), borderRadius: BorderRadius.circular(6)),
+            child: Text(letters, style: type(10, color, 800)))
+      else
         Stack(alignment: Alignment.center, children: [
           Icon(Icons.shield, color: color, size: 43),
           const Icon(Icons.shield, color: night, size: 35),

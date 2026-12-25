@@ -48,6 +48,7 @@ void main() {
                         child: const Text('SYNTHETIC UI PREVIEW',
                             style: TextStyle(
                                 color: Color(0xff94a3b8),
+                                fontFamily: 'Manrope',
                                 fontSize: 10,
                                 decoration: TextDecoration.none))),
                     Expanded(child: child!)
@@ -111,6 +112,7 @@ void main() {
     }
 
     await mount(const LaunchPage(), settle: false);
+    await t.pump(const Duration(milliseconds: 250));
     await capture('splash');
     await t.pumpWidget(const MaterialApp(home: SizedBox()));
     await t.runAsync(() => precacheImage(const AssetImage('assets/google.png'),

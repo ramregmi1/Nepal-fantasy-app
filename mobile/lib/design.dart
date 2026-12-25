@@ -129,7 +129,7 @@ class SignInPage extends StatelessWidget {
                                               .copyWith(height: 1.06))
                                     ])),
                             const AspectRatio(
-                                aspectRatio: 1.60,
+                                aspectRatio: 1.38,
                                 child: CustomPaint(painter: Stadium())),
                             Padding(
                                 padding:
