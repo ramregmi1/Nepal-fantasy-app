@@ -256,7 +256,8 @@ class FixtureRow extends StatelessWidget {
 }
 
 class Shirt extends CustomPainter {
-  const Shirt(this.color);
+  const Shirt(this.color, {this.pattern = 0});
+  final int pattern;
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
@@ -277,19 +278,37 @@ class Shirt extends CustomPainter {
       ..close();
     canvas.drawPath(path, Paint()..color = color);
     canvas.clipPath(path);
+    if (pattern == 1) {
+      for (int x = 11; x < 31; x += 7) {
+        canvas.drawRect(Rect.fromLTWH(x.toDouble(), 2, 3, 36),
+            Paint()..color = Colors.white70);
+      }
+    } else if (pattern == 2) {
+      canvas.drawRect(
+          const Rect.fromLTWH(0, 15, 40, 5), Paint()..color = Colors.black38);
+    } else {
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 39)
+            ..lineTo(34, 4)
+            ..lineTo(39, 10)
+            ..lineTo(8, 42)
+            ..close(),
+          Paint()..color = Colors.black26);
+    }
     canvas.drawPath(
-        Path()
-          ..moveTo(0, 39)
-          ..lineTo(34, 4)
-          ..lineTo(39, 10)
-          ..lineTo(8, 42)
-          ..close(),
-        Paint()..color = Colors.black26);
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = Colors.black26);
+    canvas.drawCircle(const Offset(20, 2), 6, Paint()..color = night);
     canvas.drawCircle(const Offset(25, 13), 2, Paint()..color = night);
   }
 
   @override
-  bool shouldRepaint(Shirt oldDelegate) => color != oldDelegate.color;
+  bool shouldRepaint(Shirt oldDelegate) =>
+      color != oldDelegate.color || pattern != oldDelegate.pattern;
 }
 
 class PlayerRow extends StatelessWidget {

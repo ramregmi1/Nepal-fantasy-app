@@ -12,6 +12,7 @@ import 'stadium.dart';
 export 'design.dart';
 part 'browse.dart';
 part 'cards.dart';
+part 'team.dart';
 
 const tokenKey = 'mobile_token_v1';
 const installationKey = 'installation_uuid_v1';

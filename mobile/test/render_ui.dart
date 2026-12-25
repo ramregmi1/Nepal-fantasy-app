@@ -32,7 +32,17 @@ const names = [
   'Sujan Shah',
   'Amrit Lama',
   'Pawan Pariyar',
-  'Sanjay Magar'
+  'Sanjay Magar',
+  'Dipak Joshi',
+  'Raj Malla',
+  'Suraj Bista',
+  'Rupesh Rana',
+  'Sudip Oli',
+  'Ajay Puri',
+  'Kamal Raut',
+  'Bimal Dev',
+  'Rajan Das',
+  'Dev Khatri'
 ];
 FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
     baseUrl: 'https://example.invalid/api/v1',
@@ -67,6 +77,8 @@ FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
                     for (int i = 0; i < 5; i++)
                       {
                         'id': i,
+                        'home_id': (i * 2 + i ~/ 3) % 6 + 1,
+                        'away_id': (i * 2 + 1 + i ~/ 3) % 6 + 1,
                         'home': {'name': clubs[(i * 2 + i ~/ 3) % 6]},
                         'away': {'name': clubs[(i * 2 + 1 + i ~/ 3) % 6]},
                         'kickoff': DateTime.utc(
@@ -79,10 +91,10 @@ FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
                   if (mode != 'empty')
                     for (int i = 0; i < names.length; i++)
                       {
-                        'id': i,
+                        'id': i + 1,
                         'name': names[i],
-                        'price': ['8.50', '7.00', '5.50', '6.25'][i % 4],
-                        'club': {'name': clubs[i % 6]},
+                        'price': ['8.50', '7.00', '5.50', '5.00'][i % 4],
+                        'club': {'id': i % 6 + 1, 'name': clubs[i % 6]},
                         'position': ['FWD', 'MID', 'DEF', 'GK'][i % 4],
                         'status': i == 2 ? 'injured' : 'active',
                         'form': null
@@ -182,6 +194,27 @@ void main() {
     await tap(find.text('Close'));
     await tap(find.text('Fixtures'));
     await shot(t, 'fixtures');
+    await tap(find.text('Team'));
+    await shot(t, 'pitch-empty');
+    for (int i = 0; i < 15; i++) {
+      final slot = find.byKey(Key('slot$i'));
+      await t.ensureVisible(slot);
+      await t.pumpAndSettle();
+      await tap(slot);
+      await tap(find.byType(ListTile).first);
+    }
+    for (final item in {9: 'Captain', 0: 'Vice-captain'}.entries) {
+      final slot = find.byKey(Key('slot${item.key}'));
+      await t.ensureVisible(slot);
+      await t.pumpAndSettle();
+      await tap(slot);
+      await tap(find.text(item.value));
+    }
+    await t.drag(find.byKey(const Key('slot5')), const Offset(0, 150));
+    await t.pumpAndSettle();
+    await shot(t, 'pitch');
+    await tap(find.text('List'));
+    await shot(t, 'team-list');
     await tap(find.text('Profile'));
     await shot(t, 'profile');
     await tap(find.text('Sign out'));

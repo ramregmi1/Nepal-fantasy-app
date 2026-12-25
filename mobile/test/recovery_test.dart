@@ -11,7 +11,43 @@ FantasyApi service(MockClientHandler handler) => FantasyApi(
     client: MockClient(handler),
     requestTimeout: const Duration(milliseconds: 30));
 
+class _TrackedClient extends http.BaseClient {
+  _TrackedClient(this.index);
+  final int index;
+  bool closed = false;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (index == 1) return Completer<http.StreamedResponse>().future;
+    return http.StreamedResponse(Stream.value('{"data":[]}'.codeUnits), 200);
+  }
+
+  @override
+  void close() {
+    closed = true;
+  }
+}
+
 void main() {
+  test(
+      'a stalled Android read closes before retry without closing the auth client',
+      () async {
+    final transports = <_TrackedClient>[];
+    await http.runWithClient(() async {
+      final api = FantasyApi(
+          baseUrl: 'https://example.invalid/api/v1',
+          requestTimeout: const Duration(milliseconds: 40));
+      expect(await api.competitions(), isEmpty);
+      expect(transports.map((c) => c.closed), [false, true, true]);
+      api.close();
+      expect(transports.first.closed, isTrue);
+    }, () {
+      if (transports.length == 2) expect(transports[1].closed, isTrue);
+      final client = _TrackedClient(transports.length);
+      transports.add(client);
+      return client;
+    });
+  });
+
   test('timed-out read retries once and ignores late response', () async {
     var attempts = 0;
     final late = Completer<http.Response>();

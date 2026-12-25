@@ -106,7 +106,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Nepal Super League · 2026/27'));
       await t.pumpAndSettle();
-      for (final name in ['Players', 'Fixtures', 'Profile']) {
+      for (final name in ['Players', 'Fixtures', 'Team', 'Profile']) {
         await t.tap(find.text(name).last);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);

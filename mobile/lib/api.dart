@@ -17,6 +17,7 @@ class FantasyApi {
       Duration requestTimeout = const Duration(seconds: 15)})
       : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
         _client = client ?? http.Client(),
+        _ownReads = client == null,
         _requestTimeout = requestTimeout {
     final uri = Uri.parse(_baseUrl);
     if (!uri.path.endsWith('/api/v1') ||
@@ -35,6 +36,8 @@ class FantasyApi {
 
   final String _baseUrl;
   final http.Client _client;
+  final bool _ownReads;
+  final _reads = <http.Client>{};
   final Duration _requestTimeout;
   bool _exchangePending = false;
   String? token;
@@ -44,7 +47,8 @@ class FantasyApi {
       Map<String, dynamic>? body,
       bool enforceTimeout = true}) async {
     final session = token;
-    Future<http.Response> send() {
+    Future<http.Response> send() async {
+      if (_closed) throw const ApiFailure(0, "Session closed.");
       final request = http.Request(
           method, Uri.parse('$_baseUrl/$path').replace(queryParameters: query))
         ..headers['Accept'] = 'application/json'
@@ -54,8 +58,19 @@ class FantasyApi {
         request.headers['Content-Type'] = 'application/json';
         request.body = jsonEncode(body);
       }
-      final pending = _client.send(request).then(http.Response.fromStream);
-      return enforceTimeout ? pending.timeout(_requestTimeout) : pending;
+      // Android's IOClient.close force-closes its connections. Give each
+      // production read its own client so timeout cannot cancel a sibling.
+      final isolated = method == 'GET' && _ownReads;
+      final transport = isolated ? http.Client() : _client;
+      if (isolated) _reads.add(transport);
+      try {
+        final pending = transport.send(request).then(http.Response.fromStream);
+        return await (enforceTimeout
+            ? pending.timeout(_requestTimeout)
+            : pending);
+      } finally {
+        if (isolated && _reads.remove(transport)) transport.close();
+      }
     }
 
     // Retry one transient read only. Never replay a write or switch sessions.
@@ -215,6 +230,10 @@ class FantasyApi {
   bool _closed = false;
   void close() {
     _closed = true;
+    for (final read in _reads) {
+      read.close();
+    }
+    _reads.clear();
     _client.close();
   }
 }

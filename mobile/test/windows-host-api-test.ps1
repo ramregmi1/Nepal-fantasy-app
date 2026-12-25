@@ -50,7 +50,11 @@ Enable-EmulatorReverse Invoke-FakeAdb emulator-5556
 if ($script:attempts -ne 1) { throw 'Expected one reverse command' }
 $script:route = 'emulator-5556 tcp:8000 tcp:8080'
 $rejected = $false
-try { Enable-EmulatorReverse Invoke-FakeAdb emulator-5556 } catch { $rejected = $true }
+try { Enable-EmulatorReverse Invoke-FakeAdb emulator-5556 } catch {
+    if ($_.Exception.Message -ne 'Emulator port 8000 is already mapped to a different target.') { throw }
+    $rejected = $true
+}
+if ($script:attempts -ne 1) { throw 'Unexpected forwarding attempt on conflict' }
 if (!$rejected) { throw 'Conflicting route accepted' }
 $global:LASTEXITCODE = 0
 Write-Host 'Mock emulator forwarding checks passed.'

@@ -37,6 +37,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   bool loadingWeek = false;
   int tab = 0;
   bool compact = false;
+  static const navOrder = [0, 1, 4, 2, 3];
+  final drafts = <int, _TeamDraft>{};
   Widget shortcut(int i, String title) => Expanded(
       child: FilledButton.icon(
           onPressed: () => navigate(i),
@@ -300,7 +302,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       return;
     }
     // Start both requests before yielding so their versions belong to this season.
-    await Future.wait([if (tab != 1) loadWeek(), if (tab != 2) loadPlayers()]);
+    await Future.wait(
+        [if (tab != 1) loadWeek(), if (tab != 2 && tab != 4) loadPlayers()]);
   }
 
   Widget section(String title, int i) => Row(children: [
@@ -535,12 +538,13 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
             style: OutlinedButton.styleFrom(
                 foregroundColor: rose, minimumSize: const Size(0, 52)))
       ];
-  static const labels = ['Home', 'Players', 'Fixtures', 'Profile'];
+  static const labels = ['Home', 'Players', 'Fixtures', 'Profile', 'Team'];
   static const icons = [
     Icons.home_rounded,
     Icons.groups_rounded,
     Icons.calendar_month_rounded,
-    Icons.person_rounded
+    Icons.person_rounded,
+    Icons.sports_soccer
   ];
   @override
   Widget build(BuildContext context) => PopScope(
@@ -550,13 +554,14 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       },
       child: Scaffold(
           bottomNavigationBar: NavigationBar(
-              selectedIndex: tab,
-              onDestinationSelected: widget.signingOut ? null : navigate,
+              selectedIndex: navOrder.indexOf(tab),
+              onDestinationSelected:
+                  widget.signingOut ? null : (i) => navigate(navOrder[i]),
               animationDuration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
                   : const Duration(milliseconds: 180),
               destinations: [
-                for (int i = 0; i < 4; i++)
+                for (final i in navOrder)
                   NavigationDestination(icon: Icon(icons[i]), label: labels[i])
               ]),
           body: SafeArea(
@@ -578,7 +583,10 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                   Expanded(
                                       child: tab == 0
                                           ? const Brand()
-                                          : Text(labels[tab],
+                                          : Text(
+                                              tab == 4
+                                                  ? 'Pick team'
+                                                  : labels[tab],
                                               style:
                                                   type(26, Colors.white, 800))),
                                   if (tab != 3)
@@ -642,8 +650,23 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                         choose,
                                         'Choose season')
                                   ] else ...[
-                                    if (tab != 1) ...[gap, ...scheduleCards()],
-                                    if (tab != 2) ...roster()
+                                    if (tab == 4)
+                                      _TeamPitch(
+                                          key: ValueKey(season),
+                                          draft: drafts.putIfAbsent(
+                                              season!, _TeamDraft.new),
+                                          api: widget.api,
+                                          season: season!,
+                                          week: gameweek,
+                                          expired: () =>
+                                              handle(const ApiFailure(401, '')),
+                                          weekError: weekError,
+                                          refresh: loadWeek)
+                                    else if (tab != 1) ...[
+                                      gap,
+                                      ...scheduleCards()
+                                    ],
+                                    if (tab != 2 && tab != 4) ...roster()
                                   ]
                                 ]
                               ])))))));

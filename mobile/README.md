@@ -190,5 +190,13 @@ Use the ID in `flutter devices` if it changes. The optional switch checks the un
 
 - UI-6 retries transient GET timeouts, HTTP client failures and 502/503/504 once after 350 ms. Each attempt has a 15 s timeout. A Retry-After header prevents the immediate status retry. Auth requests keep their existing policy. Current matching results remain in memory during refresh and are labeled on failure. A cold start still needs network access.
 - UI-7 updates typography, navigation and button contrast. UI-8 includes Home shortcuts, countdown and a [season without a future deadline](previews/no-deadline.png). UI-9 updates dated fixtures, crests and position-coded player cards. UI-10 adds session-only compact cards in Profile, loading placeholders and [timeout recovery](previews/error.png).
-- Linux verification passed all 34 Flutter tests, the standalone screenshot run and PowerShell 7 host checks with mocked adb mapping. See Actions for Windows and Android builds. Screenshots are Flutter test renders with synthetic responses. Live Windows forwarding, phone testing and OAuth remain unverified here.
+- Linux verification passed all 36 Flutter tests, the standalone screenshot run and PowerShell 7 host checks with mocked adb mapping. See Actions for Windows and Android builds. Screenshots are Flutter test renders with synthetic responses. Live Windows forwarding, phone testing and OAuth remain unverified here.
 - Verify on device by choosing the synthetic test season and opening Players. A season with no future deadline can still show players. Disconnect the test network during refresh and check that loaded results remain, then reconnect and tap Retry. No database changes required.
+
+### Team layout
+
+[Pitch](previews/pitch.png) · [List](previews/team-list.png) · [Empty pitch](previews/pitch-empty.png)
+
+Choose a season, then tap Team. Tap a position to fetch registered players for that position. Tap a shirt to replace or remove the player or assign a starter as captain or vice-captain. List shows full names. The 4-4-2 view uses the approved 15 slots and shows spend against the pilot budget. Shirts are illustrative. An opponent abbreviation and H/A appear for a matching scheduled club, otherwise the card shows price or injury status. The draft remains in memory per season until logout or app restart. It does not validate or submit a lineup, activate chips or implement transfers. The develop contract explicitly disables squad saving.
+
+The pitch screenshot is populated through all 15 slot pickers using synthetic data. Run the same render test as above. Use the Team tab to verify the mobile picker on the owner's authenticated emulator.
