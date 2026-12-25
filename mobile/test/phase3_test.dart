@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -270,7 +271,8 @@ void main() {
             'fixtures': List.generate(
                 4,
                 (i) => {
-                      'home': {'name': 'Club ${i + 1}'},
+                      'id': 4 - i,
+                      'home': {'name': 'Club ${4 - i}'},
                       'away': {'name': 'Visitors'},
                       'kickoff': '2027-01-02T12:15:00Z'
                     })
@@ -306,5 +308,57 @@ void main() {
         find.textContaining('No players available'), 100,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Reset filters'), findsNothing);
+  });
+
+  testWidgets(
+      'Newest catalogue and resumed gameweek win over pending responses',
+      (t) async {
+    final catalogue = Completer<http.Response>(),
+        week = Completer<http.Response>();
+    int reads = 0, weeks = 0;
+    final api = testApi((r) async {
+      if (r.url.path.endsWith('competitions')) {
+        if (++reads == 1) return catalogue.future;
+        return jsonResponse({
+          'data': [
+            {
+              'id': 1,
+              'name': 'New league',
+              'seasons': [
+                {'id': 2, 'name': '2027'}
+              ]
+            }
+          ]
+        });
+      }
+      if (r.url.path.endsWith('current')) {
+        if (++weeks == 1) return week.future;
+        return jsonResponse({
+          'data': {'name': 'New week', 'fixtures': []}
+        });
+      }
+      return jsonResponse({
+        'data': [],
+        'meta': {'current_page': 1, 'last_page': 1}
+      });
+    });
+    addTearDown(api.close);
+    await t.pumpWidget(MaterialApp(
+        theme: fantasyTheme,
+        home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
+    await t.pump();
+    await t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    catalogue.complete(jsonResponse({'data': []}));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('season')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('New league · 2027'));
+    await t.pumpAndSettle();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    week.complete(jsonResponse({'data': null}));
+    await t.pumpAndSettle();
+    expect(find.text('New week'), findsOneWidget);
   });
 }

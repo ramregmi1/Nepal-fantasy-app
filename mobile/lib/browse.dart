@@ -60,9 +60,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        !loadingWeek &&
-        !widget.signingOut) unawaited(loadWeek());
+    if (state == AppLifecycleState.resumed && !widget.signingOut)
+      unawaited(loadWeek());
   }
 
   int page = 1, lastPage = 1, searchVersion = 0, weekVersion = 0;
@@ -103,18 +102,22 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       });
   }
 
+  int catalogueVersion = 0;
   Future<void> loadCompetitions() async {
+    final request = ++catalogueVersion;
     setState(() {
       loading = true;
       error = null;
     });
     try {
       final data = await widget.api.competitions();
-      if (mounted) setState(() => competitions = data);
+      if (mounted && request == catalogueVersion)
+        setState(() => competitions = data);
     } catch (e) {
-      if (mounted) handle(e);
+      if (mounted && request == catalogueVersion) handle(e);
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && request == catalogueVersion)
+        setState(() => loading = false);
     }
   }
 
@@ -257,8 +260,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       await loadCompetitions();
       return;
     }
-    if (tab != 1) await loadWeek();
-    if (mounted && tab != 2) await loadPlayers();
+    // Start both requests before yielding so their versions belong to this season.
+    await Future.wait([if (tab != 1) loadWeek(), if (tab != 2) loadPlayers()]);
   }
 
   Widget section(String title, int i) => Row(children: [
@@ -275,7 +278,11 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     final fixtures = List<Map>.from(week['fixtures'] ?? []);
     DateTime kickoff(Map f) =>
         DateTime.tryParse('${f['kickoff']}') ?? DateTime.utc(9999);
-    fixtures.sort((a, b) => kickoff(a).compareTo(kickoff(b)));
+    fixtures.sort((a, b) {
+      final order = kickoff(a).compareTo(kickoff(b));
+      if (order != 0) return order;
+      return ((a['id'] as int?) ?? 0).compareTo((b['id'] as int?) ?? 0);
+    });
     String day(Map f) => nepalTime(f['kickoff']).split(' · ').first;
     return [
       WeekBanner(week: week, remaining: deadline?.difference(now)),

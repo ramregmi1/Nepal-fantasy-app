@@ -159,7 +159,7 @@ The old scroll placed player search after the schedule. I reviewed public store 
 
 ### Evidence and follow-up
 
-Flutter 3.29.3 on Linux passed 30 tests, including 320×700 at 150% text, 360×800, 390×844, 412×915, landscape and tablet checks. PowerShell 7 passed 10 host API validation cases. The screenshots are actual Flutter widget renders with fictional HTTP responses at 390×844 logical pixels and 2× capture. The sample banner is test-only. The splash has no data. The widget host lacks Android package metadata. To refresh the individual after images from mobile with the pinned Flutter SDK on PATH, set FLUTTER_ROOT to its root and run the following commands.
+Flutter 3.29.3 on Linux passed 31 tests, including 320×700 at 150% text, 360×800, 390×844, 412×915, landscape and tablet checks. PowerShell 7 passed 10 host API validation cases. The screenshots are actual Flutter widget renders with fictional HTTP responses at 390×844 logical pixels and 2× capture. The sample banner is test-only. The splash has no data. The widget host lacks Android package metadata. To refresh the individual after images from mobile with the pinned Flutter SDK on PATH, set FLUTTER_ROOT to its root and run the following commands.
 
 ```sh
 flutter pub get --enforce-lockfile
