@@ -242,4 +242,19 @@ void main() {
     expect(find.byKey(const ValueKey('pick-Kiran')), findsOneWidget);
     expect(find.text('15/15'), findsOneWidget);
   });
+  testWidgets('market sorts by price without changing the draft', (t) async {
+    await open(t, const Size(412, 915));
+    await t.tap(find.text('Players'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('GK'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Sort players'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Price: high to low'));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(find.byKey(const ValueKey('pick-Dawa'))).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('pick-Kiran'))).dy));
+    expect(find.text('15/15'), findsOneWidget);
+    expect(find.text('4 players'), findsOneWidget);
+  });
 }

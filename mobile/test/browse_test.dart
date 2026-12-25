@@ -19,6 +19,21 @@ void main() {
     expect(find.text('Signing in…'), findsOneWidget);
   });
 
+  testWidgets('photo sign in preserves actionable errors and one sign-in action', (tester) async {
+    var presses = 0;
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: fantasyTheme,
+        home: SignInPage(busy: false, message: 'Check connectivity and retry.',
+            onSignIn: () => presses++)));
+    expect(find.text('Check connectivity and retry.'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    expect(presses, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('browse shows competition selection, upcoming state and a player',
       (tester) async {
     final api = FantasyApi(

@@ -443,9 +443,23 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                   unawaited(loadPlayers());
                 })
         ]),
-        gap
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: Text('Player directory', style: type(20, Colors.white, 800))),
+          Text('${items.length} shown', style: type(12, muted, 600))
+        ]),
+        const SizedBox(height: 10),
+        if (items.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(color: elevated, borderRadius: const BorderRadius.vertical(top: Radius.circular(12))),
+            child: Row(children: [
+              Expanded(child: Text('PLAYER', style: type(11, muted, 800))),
+              Text('CREDITS', style: type(11, muted, 800)),
+              const SizedBox(width: 27)
+            ]))
       ],
-      for (final item in items) PlayerRow(player: item, compact: compact),
+      for (final item in items) PlayerRow(player: item, compact: compact, directory: !home),
       if (home && filtered && items.isEmpty)
         notice('Browse the player list', () => navigate(1), 'Open players')
       else if (!home ||
