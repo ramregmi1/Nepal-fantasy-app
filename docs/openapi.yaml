@@ -172,10 +172,20 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
   /squad:
+    get:
+      operationId: restoreInitialSquad
+      summary: Draft initial squad restore (test-only)
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+      responses:
+        '200': {description: Saved initial selection or data null; see docs/PHASE4-BACKEND-CONTRACT.md}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '503': {description: Persistence disabled outside explicitly enabled tests}
     put:
       operationId: validateSquad
-      summary: Validate approved pilot selection; saving disabled
-      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 until Phase 4 persistence is enabled. No squad is saved. Deadline and transfer checks are deferred to transactional persistence.
+      summary: Validate approved pilot selection; draft test-only persistence
+      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 by default. Explicitly enabled tests can save initial selection with expected_version. Later rounds and transfers are not available.
       requestBody:
         required: true
         content:
@@ -184,6 +194,7 @@ paths:
               type: object
               required: [season_id, gameweek_id, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id]
               properties:
+                expected_version: {type: integer, minimum: 0, description: Required only in the test-only persistence path; 0 for initial creation}
                 season_id: {type: integer}
                 gameweek_id: {type: integer}
                 player_ids:
@@ -209,10 +220,12 @@ paths:
                 captain_id: {type: integer, minimum: 1}
                 vice_captain_id: {type: integer, minimum: 1}
       responses:
+        '200': {description: Initial selection saved in enabled tests only; see docs/PHASE4-BACKEND-CONTRACT.md}
+        '409': {description: Stale version, locked deadline or later-round write}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {description: Valid selection; squad persistence disabled pending Phase 4}
+        '503': {description: Valid selection; persistence disabled outside explicitly enabled tests}
 components:
   securitySchemes:
     bearerAuth:

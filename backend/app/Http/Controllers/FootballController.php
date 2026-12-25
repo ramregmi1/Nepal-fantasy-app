@@ -85,6 +85,15 @@ class FootballController extends Controller
                 $row[$field] = Time::parse($row[$field], 'Asia/Kathmandu')->utc()->toDateTimeString();
             }
         }
+        // Once an initial squad exists, its recorded deadline must not be silently reopened.
+        // Read the current record after acquiring the shared season lock above.
+        if ($table === 'gameweeks' && $id !== null
+            && DB::table('squad_gameweeks')->where('gameweek_id', $id)->exists()) {
+            $current = DB::table('gameweeks')->where('id', $id)->first();
+            if (! Time::parse($current->deadline, 'UTC')->equalTo(Time::parse($row['deadline'], 'UTC'))) {
+                throw ValidationException::withMessages(['deadline' => 'A gameweek with a saved squad cannot change its deadline.']);
+            }
+        }
         try {
             if ($old) {
                 DB::table($table)->where('id', $id)->update($row);

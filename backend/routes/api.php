@@ -12,6 +12,7 @@ Route::prefix('v1')->group(function () {
         Route::get('competitions', [MobileFootballController::class, 'competitions']);
         Route::get('gameweeks/current', [MobileFootballController::class, 'currentGameweek']);
         Route::get('players', [MobileFootballController::class, 'players']);
+        Route::get('squad', [MobileFootballController::class, 'restoreSquad']);
         Route::put('squad', [MobileFootballController::class, 'squad']);
     });
 });

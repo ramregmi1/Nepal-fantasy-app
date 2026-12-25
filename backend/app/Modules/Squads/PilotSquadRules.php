@@ -32,6 +32,7 @@ final class PilotSquadRules
         $counts = array_fill_keys(array_keys(self::QUOTAS), 0);
         $injured = [];
         $cost = 0;
+        $prices = [];
         $completeCost = true;
 
         if (! array_is_list($players) || count($players) !== 15) {
@@ -64,6 +65,7 @@ final class PilotSquadRules
                 $completeCost = false;
             } else {
                 $cost += $units;
+                $prices[$id] = $units;
             }
         }
         if ($counts !== self::QUOTAS) {
@@ -113,6 +115,7 @@ final class PilotSquadRules
             'errors' => $errors,
             'cost_half_credits' => $completeCost ? $cost : null,
             'position_counts' => $counts,
+            'price_half_credits_by_player_id' => $prices,
             'formation' => $formation,
             'injured_player_ids' => $injured,
         ];
