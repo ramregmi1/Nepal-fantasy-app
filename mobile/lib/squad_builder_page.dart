@@ -313,7 +313,8 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       for (final p in visible)
         Card(elevation: 0, child: CheckboxListTile(
           key: ValueKey('select-${p.id}'),
-          value: e.selected.contains(p.id), title: Text(p.name),
+          value: e.selected.contains(p.id), title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+          secondary: const Icon(Icons.checkroom, color: Color(0xff087c71)),
           subtitle: Text('${p.position} · ${p.club} · ${_credits(p.halfCredits)} credits${p.injured ? ' · Injured' : ''}'),
           onChanged: editable ? (_) {
             var changed = false;
@@ -347,9 +348,18 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
               : 'Previous saved squad · changes for next gameweek not saved',
             style: const TextStyle(color: Color(0xffffc65a))),
           const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+            Expanded(child: Text('${_credits(balance)} credits left', textAlign: TextAlign.end, style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
+            value: e.selected.length / 15, minHeight: 5,
+            backgroundColor: const Color(0x40ffffff), color: const Color(0xffffc65a),
+            semanticsLabel: 'Players selected out of fifteen',
+          )),
+          const SizedBox(height: 8),
           Wrap(spacing: 16, runSpacing: 6, children: [
-            Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-            Text('${_credits(balance)} credits left', style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white, fontWeight: FontWeight.w700)),
             if (mode == SquadEditMode.initial) const Text('Unlimited initial changes', style: TextStyle(color: Colors.white70))
             else if (sameRound) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
                 style: const TextStyle(color: Colors.white70))
@@ -367,9 +377,17 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
         ButtonSegment(value: true, label: Text('Players')),
       ], selected: {picking}, onSelectionChanged: (v) => setState(() => picking = v.first)),
       const SizedBox(height: 10),
-      Wrap(spacing: 12, runSpacing: 5, children: [
+      Wrap(spacing: 6, runSpacing: 5, children: [
         for (final role in positionQuotas.keys)
-          Text('$role ${e.group(role).length}/${positionQuotas[role]}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: e.group(role).length == positionQuotas[role]
+                  ? const Color(0xffd2eee9) : Colors.white,
+              border: Border.all(color: const Color(0xffdce2eb)),
+              borderRadius: BorderRadius.circular(8)),
+            child: Text('$role ${e.group(role).length}/${positionQuotas[role]}',
+                style: const TextStyle(color: Color(0xff13233e), fontSize: 12, fontWeight: FontWeight.w700))),
       ]),
       const SizedBox(height: 10),
       if (picking) roster() else pitch(),

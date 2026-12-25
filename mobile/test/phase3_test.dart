@@ -133,8 +133,8 @@ void main() {
               'deadline_nepal': '2027-01-01T18:00:00+05:45',
               'fixtures': [
                 {
-                  'home': {'name': 'A'},
-                  'away': {'name': 'B'},
+                  'home': {'id': 1, 'name': 'A'},
+                  'away': {'id': 2, 'name': 'B'},
                   'kickoff': '2027-01-01T19:00:00Z',
                 },
               ],
@@ -184,11 +184,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<int>));
       await tester.pumpAndSettle();
-      for (final label in [
-        'Test League · Test Season',
-        'Load more',
-        'Retry',
-      ]) {
+      await tester.tap(find.text('Test League · Test Season').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('00:45 NPT'), findsOneWidget);
+      await tester.tap(find.text('Roster'));
+      await tester.pumpAndSettle();
+      for (final label in ['Load more', 'Retry']) {
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
@@ -196,8 +197,14 @@ void main() {
       expect(find.text('Test 1'), findsOneWidget);
       expect(find.text('Test 2'), findsOneWidget);
       expect(find.textContaining('नेपाल'), findsNWidgets(2));
-      expect(find.textContaining('00:45 NPT'), findsOneWidget);
       expect(find.text('Load more'), findsNothing);
+      await tester.tap(find.text('Test 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Availability'), findsOneWidget);
+      expect(find.text('Upcoming fixtures'), findsOneWidget);
+      expect(find.textContaining('00:45 NPT'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'unlisted');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
@@ -274,6 +281,8 @@ void main() {
     await tester.tap(find.text('Sample · 2027').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Club 4'), findsNothing);
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
     for (final label in ['View all 4 fixtures', 'Show fewer fixtures']) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
@@ -282,6 +291,8 @@ void main() {
       expect(find.textContaining('Club 4'),
           label.startsWith('View') ? findsOneWidget : findsNothing);
     }
+    await tester.tap(find.text('Roster'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
         find.textContaining('No players available'), 100,
         scrollable: find.byType(Scrollable).first);
@@ -313,6 +324,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic · Test').last);
     await tester.pumpAndSettle();
+    expect(find.text('Player market'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Matches'));
     await tester.pumpAndSettle();
     expect(find.text('Match schedule'), findsOneWidget);
