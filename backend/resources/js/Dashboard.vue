@@ -21,10 +21,11 @@ import {
     Menu,
     Clock3,
     ChevronDown,
+    ClipboardList,
 } from "lucide-vue-next";
 import sample from "./sample";
 import "./dashboard.css";
-const props = defineProps({ records: Object, staff: Object, demo: Boolean });
+const props = defineProps({ records: Object, staff: Object, demo: Boolean, eventWorkspace: Boolean });
 const data = computed(() => (props.demo ? sample : props.records));
 const admin = props.staff?.role === "admin";
 const tabs = {
@@ -222,6 +223,9 @@ const colors = [
                 >
                     <component :is="icon" />{{ t }}
                 </button>
+                <a v-if="eventWorkspace && !demo" class="event-nav-link" href="/admin/match-events">
+                    <ClipboardList /> Match events
+                </a>
             </nav>
             <div class="account">
                 <b>{{ staff?.name || "Sample workspace" }}</b

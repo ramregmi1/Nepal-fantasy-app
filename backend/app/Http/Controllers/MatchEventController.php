@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Modules\MatchEvents\MatchEventService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Illuminate\Validation\Rule;
 
 final class MatchEventController extends Controller
@@ -11,6 +14,33 @@ final class MatchEventController extends Controller
     private function guard(): void
     {
         abort_unless(MatchEventService::enabled(), 503, 'Match event entry is not available yet.');
+    }
+
+    public function workspace(Request $request)
+    {
+        $this->guard();
+        abort_unless($request->user()->can('enter-events') || $request->user()->can('verify-events'), 403);
+        // Only fixture metadata: no submission count, batch status or event data.
+        $fixtures = DB::table('fixtures as f')
+            ->join('seasons as s', 's.id', '=', 'f.season_id')
+            ->join('competitions as c', 'c.id', '=', 's.competition_id')
+            ->join('gameweeks as g', 'g.id', '=', 'f.gameweek_id')
+            ->join('clubs as h', 'h.id', '=', 'f.home_id')
+            ->join('clubs as a', 'a.id', '=', 'f.away_id')
+            ->orderByDesc('f.kickoff')->orderByDesc('f.id')
+            ->get(['f.id', 'f.kickoff', 's.name as season', 'c.name as competition',
+                'g.name as gameweek', 'h.name as home', 'a.name as away'])
+            ->map(fn ($f) => [
+                'id' => (int) $f->id, 'competition' => $f->competition, 'season' => $f->season,
+                'gameweek' => $f->gameweek, 'home' => $f->home, 'away' => $f->away,
+                'kickoff_nepal' => CarbonImmutable::parse($f->kickoff, 'UTC')->setTimezone('Asia/Kathmandu')->format('Y-m-d H:i'),
+            ])->all();
+
+        return Inertia::render('MatchEvents', [
+            'staff' => ['name' => $request->user()->name, 'role' => $request->user()->staffRole()],
+            'fixtures' => $fixtures,
+            'eventTypes' => MatchEventService::TYPES,
+        ]);
     }
 
     public function entry(Request $request, int $fixture, MatchEventService $events)
