@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Modules\Squads\InitialSquadService;
 use App\Modules\Squads\PilotSquadRules;
 use App\Modules\Squads\SquadValidator;
 use Carbon\CarbonImmutable;
@@ -98,8 +99,16 @@ class MobileFootballController extends Controller
         ]]);
     }
 
-    public function squad(Request $request, SquadValidator $validator, PilotSquadRules $rules)
+    public function restoreSquad(Request $request, InitialSquadService $service)
     {
+        return response()->json(['data' => $service->restore($request)]);
+    }
+
+    public function squad(Request $request, SquadValidator $validator, PilotSquadRules $rules, InitialSquadService $service)
+    {
+        if (InitialSquadService::enabled()) {
+            return response()->json(['data' => $service->save($request, $validator, $rules)]);
+        }
         $validator->validate($request, $rules);
         // Approved selection rules are checked; saving remains disabled pending Phase 4.
         abort(503, 'Squad validation passed, but squad saving is not yet available.');

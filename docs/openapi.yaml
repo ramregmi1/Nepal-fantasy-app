@@ -172,10 +172,21 @@ paths:
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
   /squad:
+    get:
+      operationId: restoreInitialSquad
+      summary: Draft initial squad restore (test-only)
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - {name: gameweek_id, in: query, required: false, schema: {type: integer}}
+      responses:
+        '200': {description: Saved latest or requested historical selection or data null; see docs/PHASE4-BACKEND-CONTRACT.md}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '503': {description: Persistence disabled outside explicitly enabled tests}
     put:
       operationId: validateSquad
-      summary: Validate approved pilot selection; saving disabled
-      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 until Phase 4 persistence is enabled. No squad is saved. Deadline and transfer checks are deferred to transactional persistence.
+      summary: Validate approved pilot selection; draft test-only persistence
+      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 by default. Explicitly enabled tests can save initial selection with expected_version. Later rounds and transfers are not available.
       requestBody:
         required: true
         content:
@@ -184,6 +195,7 @@ paths:
               type: object
               required: [season_id, gameweek_id, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id]
               properties:
+                expected_version: {type: integer, minimum: 0, description: Required only in the test-only persistence path; 0 for initial creation}
                 season_id: {type: integer}
                 gameweek_id: {type: integer}
                 player_ids:
@@ -209,10 +221,70 @@ paths:
                 captain_id: {type: integer, minimum: 1}
                 vice_captain_id: {type: integer, minimum: 1}
       responses:
+        '200': {description: Initial selection saved in enabled tests only; see docs/PHASE4-BACKEND-CONTRACT.md}
+        '409': {description: Stale version, locked deadline or later-round write}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {description: Valid selection; squad persistence disabled pending Phase 4}
+        '503': {description: Valid selection; persistence disabled outside explicitly enabled tests}
+  /squad/captain:
+    put:
+      summary: Update captain and vice-captain in enabled tests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [season_id, gameweek_id, expected_version, captain_id, vice_captain_id]
+              properties:
+                season_id: {type: integer}
+                gameweek_id: {type: integer}
+                expected_version: {type: integer, minimum: 1}
+                captain_id: {type: integer}
+                vice_captain_id: {type: integer}
+      responses:
+        '200': {description: Updated selection}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '409': {description: Stale or locked selection}
+        '503': {description: Disabled outside enabled tests}
+  /transfers/preview:
+    post:
+      summary: Preview next sequential gameweek transfer in enabled tests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferSelection'
+      responses:
+        '200': {description: Read-only preview with preview_hash and transfer impact}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '409': {description: Stale or locked selection}
+        '503': {description: Disabled outside enabled tests}
+  /transfers:
+    post:
+      summary: Commit an exact preview using a unique idempotency key in enabled tests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TransferSelection'
+                - type: object
+                  required: [preview_hash, idempotency_key]
+                  properties:
+                    preview_hash: {type: string, minLength: 64, maxLength: 64}
+                    idempotency_key: {type: string, format: uuid}
+      responses:
+        '200': {description: Saved selection or original response for exact replay}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '409': {description: Stale preview, locked selection or conflicting key}
+        '503': {description: Disabled outside enabled tests}
 components:
   securitySchemes:
     bearerAuth:
@@ -226,6 +298,28 @@ components:
       required: true
       schema: {type: integer}
   schemas:
+    TransferSelection:
+      type: object
+      required: [season_id, gameweek_id, expected_version, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id, replacements]
+      properties:
+        season_id: {type: integer}
+        gameweek_id: {type: integer}
+        expected_version: {type: integer, minimum: 0}
+        player_ids: {type: array, minItems: 15, maxItems: 15, uniqueItems: true, items: {type: integer}}
+        starter_ids: {type: array, minItems: 11, maxItems: 11, uniqueItems: true, items: {type: integer}}
+        reserve_keeper_id: {type: integer}
+        outfield_bench_ids: {type: array, minItems: 3, maxItems: 3, uniqueItems: true, items: {type: integer}}
+        captain_id: {type: integer}
+        vice_captain_id: {type: integer}
+        replacements:
+          type: array
+          maxItems: 15
+          items:
+            type: object
+            required: [outgoing_player_id, incoming_player_id]
+            properties:
+              outgoing_player_id: {type: integer}
+              incoming_player_id: {type: integer}
     Club:
       type: object
       required: [id, name]

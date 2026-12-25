@@ -32,6 +32,7 @@ final class PilotSquadRules
         $counts = array_fill_keys(array_keys(self::QUOTAS), 0);
         $injured = [];
         $cost = 0;
+        $prices = [];
         $completeCost = true;
 
         if (! array_is_list($players) || count($players) !== 15) {
@@ -58,12 +59,13 @@ final class PilotSquadRules
             if ($player['status'] === 'injured') {
                 $injured[] = $id;
             }
-            $units = $this->halfCredits($player['price'] ?? null);
+            $units = self::halfCredits($player['price'] ?? null);
             if ($units === null) {
                 $errors['price'][] = 'Every registered price must be in nonnegative half-credit increments.';
                 $completeCost = false;
             } else {
                 $cost += $units;
+                $prices[$id] = $units;
             }
         }
         if ($counts !== self::QUOTAS) {
@@ -113,13 +115,14 @@ final class PilotSquadRules
             'errors' => $errors,
             'cost_half_credits' => $completeCost ? $cost : null,
             'position_counts' => $counts,
+            'price_half_credits_by_player_id' => $prices,
             'formation' => $formation,
             'injured_player_ids' => $injured,
         ];
     }
 
     /** Parse authoritative DECIMAL values without floating-point rounding. */
-    private function halfCredits(mixed $value): ?int
+    public static function halfCredits(mixed $value): ?int
     {
         if (! is_string($value) && ! is_int($value)) {
             return null;
