@@ -186,3 +186,8 @@ Owner requested preparation of next phase. Based on fully green combined draft P
 ## Observed CI evidence — 25 Dec 2026
 
 Code revision d345e24: [Phase checks run 51740231620](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51740231620), backend job 159949182099: 75 passed / 746 assertions on PostgreSQL and on SQLite, including all five new MatchEventEntryTest cases; all four real PostgreSQL transfer race cases passed. Windows readiness, Flutter analysis and tests passed; unchanged Android debug APK build running at recording. [Phase 3 HTTP smoke](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51740231588) and [Phase 4 real HTTP integration](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51740231599) both passed. Draft PR #18 targets the PR #16 integration branch and is mergeable without conflicts, but not approved for merge. Device acceptance PR #17 remains failed (Flutter VM service disconnected before test load). Section 4.1 scoring points and independent 20-match evidence are still missing. No live scores, staff entry UI, physical device/OAuth verification or production changes.
+
+
+## Phase 5B — staff event workspace (draft)
+
+Added role-gated fixture selector, blind operator draft/seal screen, verifier originals, resolution audit, and finalization controls. See docs/PHASE5B-STAFF-WORKSPACE.md. Test-only gate remains intact; no scoring or live database changes. Local Node helper tests: 5 passed; CI and manual browser acceptance pending at implementation; Phase 3/4 acceptance and approved Section 4.1 scoring rules/20-match evidence remain outstanding. Next: review CI and browser acceptance before scoring work.

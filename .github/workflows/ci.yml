@@ -37,6 +37,8 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: php artisan key:generate
       - run: npm ci && npm run build
+      - name: Match event workspace client logic
+        run: node --test tests/Frontend/match-events.test.mjs
       - run: php artisan migrate --force
       - name: Backend tests (PostgreSQL)
         env:

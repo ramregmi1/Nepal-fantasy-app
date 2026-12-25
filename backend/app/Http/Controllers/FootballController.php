@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Modules\Football\RosterImport;
+use App\Modules\MatchEvents\MatchEventService;
 use App\Modules\Football\PilotDeadlinePolicy;
 use App\Modules\Football\PilotRosterPricePolicy;
 use App\Modules\Squads\InitialSquadService;
@@ -39,7 +40,12 @@ class FootballController extends Controller
             $data[$table] = $rows;
         }
 
-        return Inertia::render('Dashboard', ['records' => $data, 'staff' => ['name' => $request->user()->name, 'role' => $request->user()->staffRole()]]);
+        return Inertia::render('Dashboard', [
+            'records' => $data,
+            'staff' => ['name' => $request->user()->name, 'role' => $request->user()->staffRole()],
+            'eventWorkspace' => MatchEventService::enabled()
+                && ($request->user()->can('enter-events') || $request->user()->can('verify-events')),
+        ]);
     }
 
     public function save(Request $r, string $table, ?int $id = null)

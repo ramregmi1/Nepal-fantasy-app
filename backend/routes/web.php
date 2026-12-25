@@ -56,6 +56,7 @@ use App\Http\Controllers\MatchEventController;
 
 Route::middleware(['auth', 'can:staff'])->prefix('admin')->group(function () {
     Route::get('/', [FootballController::class, 'index']);
+    Route::get('match-events', [MatchEventController::class, 'workspace']);
     Route::prefix('fixtures/{fixture}/events')->where(['fixture' => '[0-9]+'])->group(function () {
         Route::middleware('can:enter-events')->group(function () {
             Route::get('entry', [MatchEventController::class, 'entry']);

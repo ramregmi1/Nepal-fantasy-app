@@ -392,3 +392,12 @@
         height: 68px;
     }
 }
+
+.desk nav .event-nav-link {
+    padding: 13px 16px;
+    color: #d2e2db;
+    border-radius: 9px;
+    gap: 14px;
+    margin: 4px 0;
+    font-weight: 550;
+}
