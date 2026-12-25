@@ -254,3 +254,7 @@ Runtime commit `92f43ec` passed [Phase checks](https://github.com/ramregmi1/Nepa
 - [connection-error (synthetic preview)](previews/premium-synthetic/connection-error.png)
 
 Open Phase 3 acceptance gates: live Google sign-in, real Android device usability, and independent schedule API integration when separately approved. No app was installed.
+
+## Isolated premium Phase 4 preview
+
+A separate draft checkpoint builds on this UI and reuses the existing Phase 4B mock rules. See [setup, test cases and guardrails](docs/phase4-premium/README.md). It is debug-only, not linked from the ordinary Phase 3 app, never sends API requests and does not enable squad persistence. Local installation requires explicit owner approval and a separate emulator.
