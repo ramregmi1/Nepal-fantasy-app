@@ -196,3 +196,9 @@ Added role-gated fixture selector, blind operator draft/seal screen, verifier or
 ## Phase 5C — Approved scoring foundation (draft)
 
 Owner adopted NF-SCORING-v1.0 recommended proposal (GK +10, regular saves, defer POTM/advanced defensive metrics/chips). Pure immutable rule snapshot, player match and gameweek calculators, unit tests and independent synthetic comparator; no activation, persistence, staff/mobile endpoint or publication. See docs/PHASE5C-SCORING.md. Explicit complete context required: existing match event tuples alone cannot establish relevant concessions or match completeness. CI pending at implementation (PHP unavailable locally). Phase 3/4 gates and reconciliation, 20 real-match evidence, supplemental facts and scoring acceptance remain outstanding. Branch feature/phase5c-scoring-engine stacked on PR #19. No local owner data or OAuth changes.
+
+## Phase 5D — supplemental scoring facts (draft checkpoint)
+- Branch: feature/phase5d-scoring-facts, stacked on feature/phase5c-scoring-engine. New migration only for independent fact records; no user's local DB changes.
+- Test-only JSON entry/preview, role separation, immutable two-report agreement, verified goal/assist reconciliation, explicit concessions and regulation disposition. No publication or persistent calculated points; disagreement holds.
+- See docs/PHASE5D-SCORING-FACTS.md and ScoringPreviewTest.php. Phase 5C CI observed 82 backend tests / 891 assertions per database; this checkpoint's CI must pass independently. Local PHP/Docker not available in agent workspace.
+- Outstanding: UI, official-source evidence, versioned disagreement reconciliation, 20 real matches, ledger and gameweek integration. Phase 3/4 gates remain HOLD. Do not merge or enable production.

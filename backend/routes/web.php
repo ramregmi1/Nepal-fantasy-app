@@ -53,6 +53,7 @@ Route::post('/logout', function (Request $request) {
 })->middleware('auth');
 use App\Http\Controllers\FootballController;
 use App\Http\Controllers\MatchEventController;
+use App\Http\Controllers\ScoringPreviewController;
 
 Route::middleware(['auth', 'can:staff'])->prefix('admin')->group(function () {
     Route::get('/', [FootballController::class, 'index']);
@@ -61,9 +62,12 @@ Route::middleware(['auth', 'can:staff'])->prefix('admin')->group(function () {
         Route::middleware('can:enter-events')->group(function () {
             Route::get('entry', [MatchEventController::class, 'entry']);
             Route::post('entry', [MatchEventController::class, 'submit']);
+            Route::get('scoring-facts', [ScoringPreviewController::class, 'entry']);
+            Route::post('scoring-facts', [ScoringPreviewController::class, 'submit']);
         });
         Route::middleware('can:verify-events')->group(function () {
             Route::get('review', [MatchEventController::class, 'review']);
+            Route::get('scoring-preview', [ScoringPreviewController::class, 'preview']);
             Route::post('conflicts/{conflict}', [MatchEventController::class, 'resolve'])->whereNumber('conflict');
             Route::post('finalize', [MatchEventController::class, 'finalize']);
         });
