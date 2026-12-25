@@ -210,14 +210,21 @@ void main() {
     await t.tap(find.text('List'));
     await t.pumpAndSettle();
     final keeper = find.byKey(const ValueKey('list-Kiran'));
-    await t.ensureVisible(keeper);
+    if (keeper.hitTestable().evaluate().isEmpty) {
+      await t.ensureVisible(keeper);
+      await t.pumpAndSettle();
+    }
     await t.tap(keeper);
     await t.pumpAndSettle();
     await t.tap(find.text('Make captain'));
     await t.pumpAndSettle();
     expect(find.text('C'), findsOneWidget);
-    await t.ensureVisible(find.text('Pitch'));
-    await t.tap(find.text('Pitch'));
+    final pitch = find.text('Pitch');
+    if (pitch.hitTestable().evaluate().isEmpty) {
+      await t.ensureVisible(pitch);
+      await t.pumpAndSettle();
+    }
+    await t.tap(pitch);
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('edit-Kiran')), findsOneWidget);
     expect(find.text('C'), findsOneWidget);

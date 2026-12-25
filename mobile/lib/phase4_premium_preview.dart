@@ -363,12 +363,18 @@ class _BuilderState extends State<BuilderPage> {
             child: const Text('Return to demo'))
       ]));
     }
-    return ListView(
+    return SingleChildScrollView(
         key: ValueKey('$league-$picking'),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
-        children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegmentedButton<bool>(
               showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: mint,
+                  selectedForegroundColor: navy,
+                  foregroundColor: Colors.white,
+                  backgroundColor: ui.surface,
+                  side: const BorderSide(color: ui.line)),
               segments: const [
                 ButtonSegment(value: false, label: Text('My squad')),
                 ButtonSegment(value: true, label: Text('Players'))
@@ -408,6 +414,12 @@ class _BuilderState extends State<BuilderPage> {
             ]),
             SegmentedButton<bool>(
                 showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: mint,
+                  selectedForegroundColor: navy,
+                  foregroundColor: Colors.white,
+                  backgroundColor: ui.surface,
+                  side: const BorderSide(color: ui.line)),
                 segments: const [
                   ButtonSegment(value: false, icon: Icon(Icons.sports_soccer), label: Text('Pitch')),
                   ButtonSegment(value: true, icon: Icon(Icons.list), label: Text('List'))
@@ -426,7 +438,7 @@ class _BuilderState extends State<BuilderPage> {
                 'Tap a player to change roles, swap or reorder substitutes.',
                 style: TextStyle(fontSize: 12))
           ]
-        ]);
+        ]));
   }
 
   @override
