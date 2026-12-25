@@ -34,6 +34,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sign-up opens Google without a separate password flow', (tester) async {
+    int presses = 0;
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Widget page(bool busy) => MaterialApp(theme: fantasyTheme,
+        home: SignInPage(busy: busy, onSignIn: () => presses++));
+    await tester.pumpWidget(page(false));
+    await tester.ensureVisible(find.byKey(const ValueKey('auth-mode-toggle')));
+    await tester.tap(find.byKey(const ValueKey('auth-mode-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('Sign up with Google'), findsOneWidget);
+    await tester.ensureVisible(find.text('Sign up with Google'));
+    await tester.tap(find.text('Sign up with Google'));
+    expect(presses, 1);
+    await tester.pumpWidget(page(true));
+    expect(find.text('Signing in…'), findsOneWidget);
+    final toggle = tester.widget<TextButton>(find.byKey(const ValueKey('auth-mode-toggle')));
+    expect(toggle.onPressed, isNull);
+    await tester.pumpWidget(page(false));
+    await tester.ensureVisible(find.byKey(const ValueKey('auth-mode-toggle')));
+    await tester.tap(find.byKey(const ValueKey('auth-mode-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
   testWidgets('browse shows competition selection, upcoming state and a player',
       (tester) async {
     final api = FantasyApi(

@@ -82,7 +82,7 @@ void main() {
         image.dispose();
         // These are mock-only renders. The existing CI workflow cannot be
         // changed in a mobile-only PR; bounded chunks allow visual review.
-        if (Platform.environment['CI'] == 'true' && ['sign-in', 'players'].contains(name)) {
+        if (Platform.environment['CI'] == 'true' && ['sign-in', 'sign-up', 'players'].contains(name)) {
           final encoded = base64Encode(png);
           const chunkSize = 2800;
           final count = (encoded.length + chunkSize - 1) ~/ chunkSize;
@@ -122,6 +122,8 @@ void main() {
     });
     await mount(SignInPage(busy: false, onSignIn: () {}));
     await capture('sign-in');
+    await tap(find.byKey(const ValueKey('auth-mode-toggle')));
+    await capture('sign-up');
     await browse('normal');
     await capture('home');
     await tap(find.text('Players'));
