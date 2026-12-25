@@ -9,4 +9,18 @@ The owner approved the earlier Nepal Fantasy pitch and list reference (white pla
 
 The hero is original AI-generated illustrative football photography, not a real player or club endorsement. No external logos or sports images were copied. No production features activated, no schema or OAuth changes, no emulator install or merge. Phase 3 stays HOLD until owner/device/roster acceptance.
 
-Verification: run `flutter analyze`, `flutter test` and normal debug build. Rendering tests produce actual screenshots in mobile/build/premium-previews and mobile/build/phase4-premium-previews; CI emits only the targeted login, sign-up, read-only players, squad pitch/list, and mock market to avoid log truncation. Await CI and visual review.
+Verification: run `flutter analyze`, `flutter test` and normal debug build. Rendering tests produce actual screenshots in mobile/build/premium-previews and mobile/build/phase4-premium-previews; CI emits only the targeted login, sign-up, read-only players, squad pitch/list, and mock market to avoid log truncation. The source commit `35dd92c240ab3a5b705ad36e4240cfa01d127b2e` passed the [pull request CI run](https://github.com/ramregmi1/Nepal-fantasy-app/actions/runs/51811205706): PostgreSQL/SQLite backend tests, Windows readiness check, Flutter analysis, Flutter tests, and debug APK build. Live OAuth and device acceptance remain unverified.
+
+
+## Actual Flutter render evidence
+
+All six PNGs below were emitted by the Flutter rendering test in that successful CI run and inspected visually. The player directory and squad data are synthetic; the Phase 4 squad and market are still preview-only. At the captured squad viewport the bottom action remains pinned and the bench continues in the scrolling content.
+
+| Screen | Render |
+| --- | --- |
+| sign-in | [PNG](renders/sign-in.png) |
+| sign-up | [PNG](renders/sign-up.png) |
+| players | [PNG](renders/players.png) |
+| pitch | [PNG](renders/pitch.png) |
+| list | [PNG](renders/list.png) |
+| market | [PNG](renders/market.png) |
