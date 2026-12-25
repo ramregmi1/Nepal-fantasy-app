@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'squad_contract.dart';
 
 class ApiFailure implements Exception {
   const ApiFailure(this.status, this.message);
@@ -33,7 +34,19 @@ class FantasyApi {
   final http.Client _client;
   final Duration _requestTimeout;
   bool _exchangePending = false;
-  String? token;
+  String? _token;
+  int _sessionRevision = 0;
+  String? get token => _token;
+  set token(String? value) {
+    if (_token != value) {
+      _token = value;
+      _sessionRevision++;
+    }
+  }
+  int get sessionRevision => _sessionRevision;
+
+  bool _isSquadPath(String path) =>
+      path == 'squad' || path.startsWith('squad/') || path.startsWith('transfers');
 
   Future<Map<String, dynamic>> _request(String method, String path,
       {Map<String, String>? query, Map<String, dynamic>? body,
@@ -61,10 +74,12 @@ class FantasyApi {
         final code = response.statusCode;
         throw ApiFailure(code, switch (code) {
           401 => 'Your session has expired. Sign in again.',
+          409 when _isSquadPath(path) => 'Squad or deadline changed. Refresh before editing again.',
           409 => 'Account conflict. Contact support or try again.',
           422 => 'Some information is invalid. Check your selection.',
           429 => 'Too many requests. Wait a moment and retry.',
           503 when path == 'auth/google' => 'Sign-in service unavailable. Retry later or ask the backend team to check mobile OAuth.',
+          503 when _isSquadPath(path) => 'Squad saving is not available yet.',
           503 => 'This service is temporarily unavailable.',
           _ => 'Something went wrong. Please retry.',
         });
@@ -174,7 +189,75 @@ class FantasyApi {
         meta['current_page'] as int, meta['last_page'] as int);
   }
 
-  void close() => _client.close();
+  T _decodeSquad<T>(T Function() decode) {
+    try {
+      return decode();
+    } on FormatException {
+      throw const ApiFailure(0, 'Unexpected squad response. Refresh before continuing.');
+    }
+  }
+
+  SavedSquad _savedFor(Object? data, int seasonId, {int? gameweekId, int? version}) {
+    return _decodeSquad(() {
+      final saved = SavedSquad.fromJson(squadObject(data));
+      if (saved.selection.seasonId != seasonId ||
+          (gameweekId != null && saved.selection.gameweekId != gameweekId) ||
+          (version != null && saved.selection.expectedVersion != version)) invalidSquadResponse();
+      return saved;
+    });
+  }
+
+  Future<SavedSquad?> restoreSquad(int seasonId, {int? gameweekId}) async {
+    final result = await _request('GET', 'squad', query: {
+      'season_id': '$seasonId', if (gameweekId != null) 'gameweek_id': '$gameweekId',
+    });
+    if (!result.containsKey('data')) {
+      throw const ApiFailure(0, 'Unexpected squad response. Refresh before continuing.');
+    }
+    return result['data'] == null ? null : _savedFor(result['data'], seasonId, gameweekId: gameweekId);
+  }
+
+  Future<SavedSquad> saveInitialSquad(SquadSelection selection) async {
+    final result = await _request('PUT', 'squad', body: selection.toJson());
+    return _savedFor(result['data'], selection.seasonId, gameweekId: selection.gameweekId,
+        version: selection.expectedVersion + 1);
+  }
+
+  Future<TransferQuote> previewTransfer(SquadSelection selection, List<SquadReplacement> replacements) async {
+    final result = await _request('POST', 'transfers/preview', body: {
+      ...selection.toJson(), 'replacements': replacements.map((p) => p.toJson()).toList(),
+    });
+    return _decodeSquad(() {
+      final quote = TransferQuote.fromJson(squadObject(result['data']));
+      if (quote.gameweekId != selection.gameweekId ||
+          quote.expectedVersion != selection.expectedVersion || quote.batchCount != replacements.length) invalidSquadResponse();
+      return quote;
+    });
+  }
+
+  Future<SavedSquad> commitTransfer(SquadSelection selection, List<SquadReplacement> replacements,
+      {required String previewHash, required String idempotencyKey}) async {
+    final result = await _request('POST', 'transfers', body: {
+      ...selection.toJson(), 'replacements': replacements.map((p) => p.toJson()).toList(),
+      'preview_hash': previewHash, 'idempotency_key': idempotencyKey,
+    });
+    return _savedFor(result['data'], selection.seasonId, gameweekId: selection.gameweekId,
+        version: selection.expectedVersion + 1);
+  }
+
+  Future<SavedSquad> updateCaptain({required int seasonId, required int gameweekId,
+      required int expectedVersion, required int captainId, required int viceCaptainId}) async {
+    final result = await _request('PUT', 'squad/captain', body: {
+      'season_id': seasonId, 'gameweek_id': gameweekId, 'expected_version': expectedVersion,
+      'captain_id': captainId, 'vice_captain_id': viceCaptainId,
+    });
+    return _savedFor(result['data'], seasonId, gameweekId: gameweekId, version: expectedVersion + 1);
+  }
+
+  void close() {
+    token = null;
+    _client.close();
+  }
 }
 
 class PlayerPage {

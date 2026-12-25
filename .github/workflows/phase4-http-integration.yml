@@ -1,0 +1,74 @@
+name: Phase 4 real HTTP integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  phase4-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local
+          POSTGRES_DB: fantasy_integration
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fantasy_integration"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: fantasy_integration
+      DB_USERNAME: postgres
+      DB_PASSWORD: local
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      NF_PHASE4_HTTP_INTEGRATION: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, mbstring, openssl
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+      - name: Install backend dependencies and migrate disposable database
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --prefer-dist
+          php artisan key:generate
+          php artisan migrate --force
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Real HTTP scenario and PostgreSQL audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NF_PHASE4_FIXTURE_DIR="$(mktemp -d "$RUNNER_TEMP/nf-phase4.XXXXXX")"
+          chmod 700 "$NF_PHASE4_FIXTURE_DIR"
+          server_pid=''
+          cleanup() {
+            if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; fi
+            rm -rf -- "$NF_PHASE4_FIXTURE_DIR"
+          }
+          trap cleanup EXIT
+          php backend/tests/Integration/fixture.php --seed
+          php -S 127.0.0.1:8765 backend/tests/Integration/router.php >"$NF_PHASE4_FIXTURE_DIR/server.log" 2>&1 &
+          server_pid=$!
+          ready=false
+          for i in {1..30}; do
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Accept: application/json' http://127.0.0.1:8765/api/v1/competitions || true)"
+            if [[ "$code" == 401 ]]; then ready=true; break; fi
+            sleep 1
+          done
+          if [[ "$ready" != true ]]; then echo "Guarded HTTP server did not return expected 401."; exit 1; fi
+          (cd mobile && flutter test --reporter expanded test/phase4_http_integration_test.dart)
+          php backend/tests/Integration/fixture.php --verify
