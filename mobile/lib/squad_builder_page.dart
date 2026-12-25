@@ -220,7 +220,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
 
   Widget slot(int? id, String role, {bool reserve = false}) {
     final e = editor!;
-    final color = reserve ? const Color(0xff092d2c) : Colors.white;
+    final color = reserve ? const Color(0xff13233e) : Colors.white;
     return Expanded(child: TextButton(
       key: id == null ? null : ValueKey('slot-$id'),
       style: TextButton.styleFrom(foregroundColor: color,
@@ -230,14 +230,18 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       } : null,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-          CircleAvatar(radius: 16, backgroundColor: reserve ? const Color(0xffd9f0e7) : const Color(0xffbcebd8),
-            foregroundColor: const Color(0xff092d2c),
-            child: id == null ? const Icon(Icons.add, size: 18) :
-              Text(e.position(id) ?? role, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+          Container(width: 36, height: 36,
+            decoration: BoxDecoration(
+              color: reserve ? const Color(0xffe7edf7) : const Color(0xffe0f4ed),
+              borderRadius: BorderRadius.circular(10)),
+            child: id == null
+              ? const Icon(Icons.add, size: 20, color: Color(0xff13233e))
+              : Icon(Icons.checkroom, size: 27,
+                  color: e.position(id) == 'GK' ? const Color(0xff94601b) : const Color(0xff135748))),
           if (id != null && (id == e.captain || id == e.vice))
             Positioned(top: -3, right: -6, child: Container(
               padding: const EdgeInsets.all(3), decoration: const BoxDecoration(
-                  color: Color(0xffe2f96e), shape: BoxShape.circle),
+                  color: Color(0xffffc65a), shape: BoxShape.circle),
               child: Text(id == e.captain ? 'C' : 'VC',
                   style: const TextStyle(fontSize: 9, color: Colors.black, fontWeight: FontWeight.bold)))),
         ]),
@@ -265,7 +269,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       ]),
       Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: const Color(0xff075b4d), borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xff087c71), Color(0xff154b47)], begin: Alignment.topCenter, end: Alignment.bottomCenter), borderRadius: BorderRadius.circular(18)),
         child: CustomPaint(painter: PitchLines(), child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 7),
           child: Column(children: [
@@ -332,7 +336,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: const Color(0xff092d2c), borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xff13233e), Color(0xff28516b)], begin: Alignment.topLeft, end: Alignment.bottomRight), borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(locked ? 'Locked squad' : round?.name ?? 'Squad', style: const TextStyle(
               color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
@@ -341,11 +345,11 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
           Text(saved == null ? 'No saved squad yet' : (sameRound || locked)
               ? 'Server gameweek ${saved.selection.gameweekId} · v${saved.selection.expectedVersion}'
               : 'Previous saved squad · changes for next gameweek not saved',
-            style: const TextStyle(color: Color(0xff9ce6bc))),
+            style: const TextStyle(color: Color(0xffffc65a))),
           const SizedBox(height: 12),
           Wrap(spacing: 16, runSpacing: 6, children: [
-            Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white)),
-            Text('${_credits(balance)} credits left', style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white)),
+            Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            Text('${_credits(balance)} credits left', style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white, fontWeight: FontWeight.w700)),
             if (mode == SquadEditMode.initial) const Text('Unlimited initial changes', style: TextStyle(color: Colors.white70))
             else if (sameRound) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
                 style: const TextStyle(color: Colors.white70))

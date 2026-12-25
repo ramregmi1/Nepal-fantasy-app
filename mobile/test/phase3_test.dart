@@ -287,4 +287,45 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Reset filters'), findsNothing);
   });
+
+  testWidgets('dashboard tabs keep selected season and expose real empty states',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final api = testApi((r) async {
+      if (r.url.path.endsWith('/competitions')) {
+        return jsonResponse({'data': [
+          {'id': 1, 'name': 'Synthetic', 'seasons': [
+            {'id': 2, 'competition_id': 1, 'name': 'Test'}
+          ]}
+        ]});
+      }
+      if (r.url.path.endsWith('/current')) return jsonResponse({'data': null});
+      return jsonResponse({'data': [], 'meta': {
+        'current_page': 1, 'last_page': 1, 'total': 0, 'per_page': 25
+      }});
+    });
+    await tester.pumpWidget(MaterialApp(home: BrowsePage(
+      api: api, onExpired: () {}, onLogout: () {}, showSquadPreview: false,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic · Test').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Matches'));
+    await tester.pumpAndSettle();
+    expect(find.text('Match schedule'), findsOneWidget);
+    expect(find.text('No upcoming deadline'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Roster'));
+    await tester.pumpAndSettle();
+    expect(find.text('Player market'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Synthetic · Test'), findsOneWidget);
+    expect(find.text('No upcoming deadline'), findsNothing);
+    expect(find.text('No players available for this season yet.'), findsOneWidget);
+    expect(find.text('Squad'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
