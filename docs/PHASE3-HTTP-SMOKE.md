@@ -40,3 +40,7 @@ The script generates a new temporary SQLite file and environment JSON; selects a
 - Approve squad size, budget and currency/price unit, position quotas, club cap, captain/vice-captain eligibility, deadline rules, transfer allowances/penalties and scoring rules before Phase 4. If available provide the main plan's missing section 4.1 and legal rules L1–L7.
 - Perform physical Android and live Postman sign-in/browsing with approved test credentials only.
 - Review integration pull requests, then reassess the Phase 3 gate. Do not implement Phase 4 or enable squad writes while approvals are missing.
+
+## Approved selection validation follow-up — 25 Dec 2026
+
+The full 15-player synthetic squad and ordered XI/bench now exercise the approved selection rule validator over HTTP. A duplicate roster, foreign roster, or bench captain returns 422; an otherwise legal roster returns 503 because nothing can be saved. This replaces the historical structural-only smoke case above. All tokens and records remain disposable. Hosted CI evidence for this follow-up is pending.

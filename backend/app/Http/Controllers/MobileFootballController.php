@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Modules\Squads\PilotSquadRules;
 use App\Modules\Squads\SquadValidator;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -97,10 +98,10 @@ class MobileFootballController extends Controller
         ]]);
     }
 
-    public function squad(Request $request, SquadValidator $validator)
+    public function squad(Request $request, SquadValidator $validator, PilotSquadRules $rules)
     {
-        $validator->validate($request);
-        // Fail closed until product rules and the Phase 4 persistence model are approved.
-        abort(503, 'Squad submission is unavailable until the fantasy squad rules are approved.');
+        $validator->validate($request, $rules);
+        // Approved selection rules are checked; saving remains disabled pending Phase 4.
+        abort(503, 'Squad validation passed, but squad saving is not yet available.');
     }
 }

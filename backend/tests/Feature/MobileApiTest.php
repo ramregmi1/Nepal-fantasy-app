@@ -240,7 +240,7 @@ it('returns only the selected season, filters and paginates players, shows UTC a
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $player)->assertJsonPath('data.0.form', null);
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$player, $player]])->assertUnprocessable();
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$otherPlayer]])->assertUnprocessable();
-    $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$player]])->assertServiceUnavailable();
+    $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => [$player]])->assertUnprocessable()->assertJsonValidationErrors('player_ids');
     $foreignWeek = DB::table('gameweeks')->insertGetId(['season_id' => $other, 'name' => 'Other week', 'deadline' => '2027-01-01 12:30:00']);
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $foreignWeek, 'player_ids' => [$player]])->assertUnprocessable();
     $this->putJson('/api/v1/squad', ['season_id' => $season, 'gameweek_id' => $week, 'player_ids' => ['not-a-list' => $player]])->assertUnprocessable();

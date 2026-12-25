@@ -57,7 +57,31 @@ $fixture = DB::transaction(function () use ($appUrl) {
     $week = DB::table('gameweeks')->insertGetId(['season_id' => $season, 'name' => 'Synthetic gameweek', 'deadline' => $deadline->toDateTimeString()]);
     DB::table('fixtures')->insert(['season_id' => $season, 'gameweek_id' => $week, 'home_id' => $home, 'away_id' => $away, 'kickoff' => $deadline->copy()->addHour()->toDateTimeString()]);
 
+    // Add a full fictional squad without changing the established Smoke/MID filter.
+    $positions = ['GK', 'GK', 'DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD'];
+    $ids = [];
+    foreach ($positions as $i => $position) {
+        $ids[] = $i === 7 ? $player : DB::table('players')->insertGetId([
+            'season_id' => $season, 'club_id' => $home, 'source_id' => 'SQ-'.$i,
+            'name' => 'Synthetic Squad '.$i, 'position' => $position, 'price' => '6.00', 'status' => 'active',
+        ]);
+    }
+    $squad = [
+        'season_id' => $season, 'gameweek_id' => $week, 'player_ids' => $ids,
+        'starter_ids' => array_map(fn ($i) => $ids[$i], [0,2,3,4,7,8,9,10,12,13,14]),
+        'reserve_keeper_id' => $ids[1], 'outfield_bench_ids' => [$ids[5], $ids[6], $ids[11]],
+        'captain_id' => $ids[0], 'vice_captain_id' => $ids[2],
+    ];
+    $duplicate = $ids;
+    $duplicate[14] = $ids[13];
+    $foreignRoster = $ids;
+    $foreignRoster[14] = $foreign;
+
     return [
+        'valid_squad_json' => json_encode($squad, JSON_THROW_ON_ERROR),
+        'duplicate_squad_json' => json_encode(array_replace($squad, ['player_ids' => $duplicate]), JSON_THROW_ON_ERROR),
+        'foreign_squad_json' => json_encode(array_replace($squad, ['player_ids' => $foreignRoster]), JSON_THROW_ON_ERROR),
+        'invalid_captain_json' => json_encode(array_replace($squad, ['captain_id' => $ids[5]]), JSON_THROW_ON_ERROR),
         'base_url' => $appUrl.'/api/v1', 'mobile_token' => $token1, 'second_token' => $token2,
         'competition_id' => (string) $competition, 'season_id' => (string) $season, 'player_id' => (string) $player,
         'foreign_player_id' => (string) $foreign, 'gameweek_id' => (string) $week,

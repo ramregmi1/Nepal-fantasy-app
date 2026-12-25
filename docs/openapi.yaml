@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Nepal Fantasy Mobile API
   version: 0.3.0
-  description: Phase 3 draft. Squad persistence is intentionally disabled until approved rules and Phase 4. Prices are decimal strings in the configured fantasy unit. No wagering or payments.
+  description: Phase 3 draft. Squad persistence is intentionally disabled pending Phase 4. Prices are decimal strings in the configured fantasy unit. No wagering or payments.
 servers:
   - url: https://api.example.invalid/api/v1
     description: Replace with the authorized HTTPS deployment URL
@@ -174,29 +174,45 @@ paths:
   /squad:
     put:
       operationId: validateSquad
-      summary: Structural checks only; legal squad writes are disabled
-      description: Validates existence, same-season references and unique player IDs. Always returns 503 after structural validation; does not persist anything. Limit 100 is transport safety, not a fantasy roster constraint.
+      summary: Validate approved pilot selection; saving disabled
+      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 until Phase 4 persistence is enabled. No squad is saved. Deadline and transfer checks are deferred to transactional persistence.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [season_id, gameweek_id, player_ids]
+              required: [season_id, gameweek_id, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id]
               properties:
                 season_id: {type: integer}
                 gameweek_id: {type: integer}
                 player_ids:
                   type: array
                   uniqueItems: true
-                  minItems: 1
-                  maxItems: 100
-                  items: {type: integer}
+                  minItems: 15
+                  maxItems: 15
+                  items: {type: integer, minimum: 1}
+                starter_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 11
+                  maxItems: 11
+                  items: {type: integer, minimum: 1}
+                reserve_keeper_id: {type: integer, minimum: 1}
+                outfield_bench_ids:
+                  type: array
+                  description: Ordered outfield bench priority
+                  uniqueItems: true
+                  minItems: 3
+                  maxItems: 3
+                  items: {type: integer, minimum: 1}
+                captain_id: {type: integer, minimum: 1}
+                vice_captain_id: {type: integer, minimum: 1}
       responses:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {description: Squad submission disabled until rules approved and persistence complete}
+        '503': {description: Valid selection; squad persistence disabled pending Phase 4}
 components:
   securitySchemes:
     bearerAuth:
