@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Modules\Football\RosterImport;
+use App\Modules\Football\PilotDeadlinePolicy;
+use App\Modules\Squads\InitialSquadService;
 use Carbon\CarbonImmutable as Time;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -64,6 +66,12 @@ class FootballController extends Controller
         } elseif ($table !== 'competitions') {
             DB::table('seasons')->where('id', $scope['season_id'])->lockForUpdate()->first();
         }
+        // Reload after the season lock so a waiting staff edit cannot use stale schedule state.
+        if ($id !== null && in_array($table, ['gameweeks', 'fixtures'], true)) {
+            $old = DB::table($table)->find($id);
+            abort_unless($old, 404);
+        }
+        $pilot = InitialSquadService::enabled() ? app(PilotDeadlinePolicy::class) : null;
         $unique = fn ($field) => Rule::unique($table, $field)->where(fn ($q) => $q->where($scope))->ignore($id);
         if ($table != 'fixtures') {
             $rules['name'] = [...explode('|', self::NAME), ...($table == 'players' ? [] : [$unique('name')])];
@@ -94,6 +102,9 @@ class FootballController extends Controller
                 throw ValidationException::withMessages(['deadline' => 'A gameweek with a saved squad cannot change its deadline.']);
             }
         }
+        if ($pilot && $table === 'gameweeks') {
+            $pilot->validateGameweek($row, $old);
+        }
         try {
             if ($old) {
                 DB::table($table)->where('id', $id)->update($row);
@@ -104,6 +115,9 @@ class FootballController extends Controller
             throw ValidationException::withMessages(['record' => 'This record already exists in the selected schedule.']);
         }
 
+        if ($pilot && $table === 'fixtures') {
+            $pilot->fixtureChanged($row, $old);
+        }
         return ['id' => $id];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Squads;
 
+use App\Modules\Football\PilotDeadlinePolicy;
 use Carbon\CarbonImmutable as Time;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ final class LaterSquadService
             $existing = (int) $prior->gameweek_id === $weekId ? $prior : null;
             $week = DB::table('gameweeks')->where('id', $weekId)->where('season_id', $seasonId)->first();
             abort_unless($week, 404);
+            abort_unless(app(PilotDeadlinePolicy::class)->validSchedule($week), 409, 'Gameweek fixture deadline is not ready.');
             $deadline = Time::parse($week->deadline, 'UTC');
             if ($existing) {
                 abort_unless($deadline->equalTo(Time::parse($existing->deadline, 'UTC')), 409, 'Saved deadline changed.');
@@ -136,6 +138,8 @@ final class LaterSquadService
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
             $current = $store->load($userId, $seasonId);
             abort_unless($current && $current['gameweek_id'] === $weekId && ! $current['locked'], 409, 'Selection missing or locked.');
+            $week = DB::table('gameweeks')->where('season_id', $seasonId)->where('id', $weekId)->first();
+            abort_unless($week && app(PilotDeadlinePolicy::class)->validSchedule($week), 409, 'Gameweek fixture deadline is not ready.');
             abort_unless($current['version'] === (int) $input['expected_version'], 409, 'Selection changed. Refresh.');
             $captain = (int) $input['captain_id'];
             $vice = (int) $input['vice_captain_id'];

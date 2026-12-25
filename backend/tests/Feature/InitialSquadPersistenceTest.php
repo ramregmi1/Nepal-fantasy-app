@@ -16,6 +16,13 @@ it('saves and restores an initial selection only in the explicitly enabled test 
     DB::table('gameweeks')->insert(['season_id' => $season, 'name' => 'Past week', 'deadline' => '2027-01-01 12:15:00']);
     $week = DB::table('gameweeks')->insertGetId(['season_id' => $season, 'name' => 'First eligible week', 'deadline' => '2027-01-02 12:15:00']);
     $later = DB::table('gameweeks')->insertGetId(['season_id' => $season, 'name' => 'Later round', 'deadline' => '2027-01-03 12:15:00']);
+    $away = DB::table('clubs')->insertGetId(['season_id' => $season, 'name' => 'Synthetic away', 'source_id' => 'B']);
+    foreach (DB::table('gameweeks')->where('season_id', $season)->get() as $scheduled) {
+        DB::table('fixtures')->insert([
+            'season_id' => $season, 'gameweek_id' => $scheduled->id, 'home_id' => $club, 'away_id' => $away,
+            'kickoff' => \Carbon\CarbonImmutable::parse($scheduled->deadline, 'UTC')->addMinutes(90)->toDateTimeString(),
+        ]);
+    }
     $ids = [];
     foreach (['GK','GK','DEF','DEF','DEF','DEF','DEF','MID','MID','MID','MID','MID','FWD','FWD','FWD'] as $i => $position) {
         $ids[] = DB::table('players')->insertGetId([
@@ -38,6 +45,10 @@ it('saves and restores an initial selection only in the explicitly enabled test 
 
     config(['fantasy.initial_squad_persistence' => true]);
     $this->getJson($url)->assertOk()->assertJsonPath('data', null);
+    $fixture = DB::table('fixtures')->where('gameweek_id', $week)->first();
+    DB::table('fixtures')->where('id', $fixture->id)->update(['kickoff' => '2027-01-02 13:44:00']);
+    $this->putJson('/api/v1/squad', $payload)->assertConflict();
+    DB::table('fixtures')->where('id', $fixture->id)->update(['kickoff' => $fixture->kickoff]);
     $this->putJson('/api/v1/squad', array_replace($payload, ['gameweek_id' => $later]))
         ->assertUnprocessable()->assertJsonValidationErrors('gameweek_id');
     $this->putJson('/api/v1/squad', array_replace($payload, ['captain_id' => $ids[5]]))
@@ -89,6 +100,14 @@ it('saves and restores an initial selection only in the explicitly enabled test 
     $this->actingAs($staff, 'web')->postJson("/admin/gameweeks/$week", [
         'season_id' => $season, 'name' => 'First eligible week', 'deadline' => '2027-01-02T19:00',
     ])->assertUnprocessable()->assertJsonValidationErrors('deadline');
+    $fixturePayload = ['season_id' => $season, 'gameweek_id' => $week, 'home_id' => $club, 'away_id' => $away];
+    $this->postJson("/admin/fixtures/{$fixture->id}", $fixturePayload + ['kickoff' => '2027-01-02T19:29'])
+        ->assertUnprocessable()->assertJsonValidationErrors('kickoff');
+    $this->postJson("/admin/fixtures/{$fixture->id}", $fixturePayload + ['kickoff' => '2027-01-03T19:30'])->assertOk();
+    $this->assertDatabaseHas('gameweeks', ['id' => $week, 'deadline' => '2027-01-02 12:15:00']);
+    $this->postJson("/admin/fixtures/{$fixture->id}", array_replace($fixturePayload, ['gameweek_id' => $later, 'kickoff' => '2027-01-03T20:00']))
+        ->assertUnprocessable()->assertJsonValidationErrors('kickoff');
+    $this->assertDatabaseHas('fixtures', ['id' => $fixture->id, 'gameweek_id' => $week, 'kickoff' => '2027-01-03 13:45:00']);
     $this->assertDatabaseHas('squad_gameweeks', ['gameweek_id' => $week, 'version' => 3, 'cost_half_credits' => 200]);
     $this->assertDatabaseCount('squad_players', 15);
     $this->travelBack();

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Squads;
 
+use App\Modules\Football\PilotDeadlinePolicy;
 use Carbon\CarbonImmutable as Time;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ final class InitialSquadService
             $weekId = $validated['gameweek_id'];
             $week = DB::table('gameweeks')->where('season_id', $seasonId)->where('id', $weekId)->first();
             abort_unless($week, 404);
+            abort_unless(app(PilotDeadlinePolicy::class)->validSchedule($week), 409, 'Gameweek fixture deadline is not ready.');
             $deadline = Time::parse($week->deadline, 'UTC');
             // The initial gameweek must be the next open gameweek (late entry allowed).
             if (! $squad) {
@@ -135,6 +137,7 @@ final class InitialSquadService
         $week = DB::table('gameweeks')->where('season_id', $seasonId)->where('id', $round->gameweek_id)->first();
         $deadline = Time::parse($round->deadline, 'UTC');
         $locked = ! $week || ! Time::parse($week->deadline, 'UTC')->equalTo($deadline)
+            || ! app(PilotDeadlinePolicy::class)->validSchedule($week)
             || now()->utc()->greaterThanOrEqualTo($deadline);
         $players = DB::table('squad_players')->where('squad_gameweek_id', $round->id)
             ->orderBy('role')->orderBy('selection_order')->get()->map(fn ($p) => [

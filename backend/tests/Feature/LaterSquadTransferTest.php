@@ -17,6 +17,13 @@ it('previews and commits sequential transfers once, carries allowance, locks his
     for ($day = 2; $day <= 4; $day++) {
         $weeks[] = DB::table('gameweeks')->insertGetId(['season_id' => $season, 'name' => 'Round '.$day, 'deadline' => "2027-01-0$day 12:15:00"]);
     }
+    $away = DB::table('clubs')->insertGetId(['season_id' => $season, 'name' => 'Synthetic away', 'source_id' => 'B']);
+    foreach (DB::table('gameweeks')->where('season_id', $season)->get() as $scheduled) {
+        DB::table('fixtures')->insert([
+            'season_id' => $season, 'gameweek_id' => $scheduled->id, 'home_id' => $club, 'away_id' => $away,
+            'kickoff' => \Carbon\CarbonImmutable::parse($scheduled->deadline, 'UTC')->addMinutes(90)->toDateTimeString(),
+        ]);
+    }
     $ids = [];
     foreach (['GK','GK','DEF','DEF','DEF','DEF','DEF','MID','MID','MID','MID','MID','FWD','FWD','FWD','MID','MID','MID','MID','MID'] as $i => $position) {
         $ids[] = DB::table('players')->insertGetId([

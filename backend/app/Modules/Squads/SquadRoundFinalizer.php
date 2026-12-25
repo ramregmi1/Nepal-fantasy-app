@@ -2,6 +2,7 @@
 
 namespace App\Modules\Squads;
 
+use App\Modules\Football\PilotDeadlinePolicy;
 use Carbon\CarbonImmutable as Time;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,9 @@ final class SquadRoundFinalizer
                             if (! $week || ! Time::parse($week->deadline, 'UTC')->equalTo(Time::parse($snapshot->deadline, 'UTC'))) {
                                 throw new \DomainException('Saved gameweek deadline differs from the schedule.');
                             }
+                            if (! app(PilotDeadlinePolicy::class)->validSchedule($week)) {
+                                throw new \DomainException('Saved gameweek fixture deadline is not ready.');
+                            }
                         }
                         $prior = null;
                         $entered = false;
@@ -62,6 +66,9 @@ final class SquadRoundFinalizer
                             }
                             if (Time::parse($week->deadline, 'UTC')->greaterThan(Time::parse($cutoff, 'UTC'))) {
                                 break;
+                            }
+                            if (! app(PilotDeadlinePolicy::class)->validSchedule($week)) {
+                                throw new \DomainException('Closed gameweek fixture deadline is not ready.');
                             }
                             if (! $prior) {
                                 throw new \DomainException('Prior squad snapshot is missing.');
