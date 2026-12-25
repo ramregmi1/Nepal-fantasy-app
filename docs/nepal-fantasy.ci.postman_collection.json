@@ -201,7 +201,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"season_id\":{{season_id}},\"gameweek_id\":{{gameweek_id}},\"player_ids\":[{{player_id}},{{player_id}}]}",
+          "raw": "{{duplicate_squad_json}}",
           "options": {
             "raw": {
               "language": "json"
@@ -238,7 +238,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"season_id\":{{season_id}},\"gameweek_id\":{{gameweek_id}},\"player_ids\":[{{foreign_player_id}}]}",
+          "raw": "{{foreign_squad_json}}",
           "options": {
             "raw": {
               "language": "json"
@@ -252,14 +252,15 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Foreign roster error\", () => pm.expect(pm.response.json().errors).to.have.property(\"player_ids\"));"
             ]
           }
         }
       ]
     },
     {
-      "name": "Structurally valid squad still disabled",
+      "name": "Bench captain rejected",
       "request": {
         "method": "PUT",
         "url": "{{base_url}}/squad",
@@ -275,7 +276,45 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\"season_id\":{{season_id}},\"gameweek_id\":{{gameweek_id}},\"player_ids\":[{{player_id}}]}",
+          "raw": "{{invalid_captain_json}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Captain error\", () => pm.expect(pm.response.json().errors).to.have.property(\"captain\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Legal pilot squad still disabled",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/squad",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{valid_squad_json}}",
           "options": {
             "raw": {
               "language": "json"
