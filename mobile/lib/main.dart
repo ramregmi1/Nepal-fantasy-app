@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
 import 'mobile_config.dart';
+import 'squad_builder_page.dart';
+
+const phase4ApiPreview = kDebugMode && bool.fromEnvironment('PHASE4_API_PREVIEW');
 
 const ink = Color(0xff092d2c);
 const green = Color(0xff087f65);
@@ -248,12 +252,14 @@ class SignInPage extends StatelessWidget {
 
 class BrowsePage extends StatefulWidget {
   const BrowsePage({super.key, required this.api, required this.onExpired,
-    required this.onLogout, this.signingOut = false, this.sessionMessage});
+    required this.onLogout, this.signingOut = false, this.sessionMessage,
+    this.showSquadPreview = phase4ApiPreview});
   final FantasyApi api;
   final VoidCallback onExpired;
   final VoidCallback onLogout;
   final bool signingOut;
   final String? sessionMessage;
+  final bool showSquadPreview;
   @override
   State<BrowsePage> createState() => _BrowsePageState();
 }
@@ -361,10 +367,12 @@ class _BrowsePageState extends State<BrowsePage> {
           child: Text('${c['name']} · ${s['name']}', overflow: TextOverflow.ellipsis)));
       }
     }
-    if (choices.isEmpty) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('No competitions are available yet.'),
-      TextButton(onPressed: loadCompetitions, child: const Text('Refresh competitions')),
-    ]);
+    if (choices.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('No competitions are available yet.'),
+        TextButton(onPressed: loadCompetitions, child: const Text('Refresh competitions')),
+      ]);
+    }
     return DropdownButtonFormField<int>(
       value: season, isExpanded: true,
       decoration: const InputDecoration(labelText: 'Competition and season'),
@@ -450,7 +458,13 @@ class _BrowsePageState extends State<BrowsePage> {
       ] else ...[
         seasonPicker(),
         if (season != null) ...[
-          const SizedBox(height: 16), weekCard(), const SizedBox(height: 24),
+          const SizedBox(height: 16), weekCard(),
+          if (kDebugMode && widget.showSquadPreview && widget.api.token != null)
+            FilledButton.icon(onPressed: widget.signingOut ? null : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => SquadBuilderPage(api: widget.api,
+                  seasonId: season!, onExpired: widget.onExpired))),
+              icon: const Icon(Icons.sports_soccer), label: const Text('Open squad · Test API')),
+          const SizedBox(height: 24),
           const Text('Players', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: ink)),
           const SizedBox(height: 12),
           TextField(controller: search, onChanged: onSearch, maxLength: 100,
