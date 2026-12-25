@@ -158,3 +158,8 @@ Code revision d345e24: [Phase checks run 51740231620](https://github.com/ramregm
 ## Phase 5B — staff event workspace (draft)
 
 Added role-gated fixture selector, blind operator draft/seal screen, verifier originals, resolution audit, and finalization controls. See docs/PHASE5B-STAFF-WORKSPACE.md. Test-only gate remains intact; no scoring or live database changes. Local Node helper tests: 5 passed; CI and manual browser acceptance pending at implementation; Phase 3/4 acceptance and approved Section 4.1 scoring rules/20-match evidence remain outstanding. Next: review CI and browser acceptance before scoring work.
+
+
+## Phase 5C — Approved scoring foundation (draft)
+
+Owner adopted NF-SCORING-v1.0 recommended proposal (GK +10, regular saves, defer POTM/advanced defensive metrics/chips). Pure immutable rule snapshot, player match and gameweek calculators, unit tests and independent synthetic comparator; no activation, persistence, staff/mobile endpoint or publication. See docs/PHASE5C-SCORING.md. Explicit complete context required: existing match event tuples alone cannot establish relevant concessions or match completeness. CI pending at implementation (PHP unavailable locally). Phase 3/4 gates and reconciliation, 20 real-match evidence, supplemental facts and scoring acceptance remain outstanding. Branch feature/phase5c-scoring-engine stacked on PR #19. No local owner data or OAuth changes.

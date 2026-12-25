@@ -18,3 +18,6 @@ Engineering choices introduced in Phase 3 pending owner review: one per-installa
 Owner selected local development first and a new Google Cloud project for OAuth. See docs/PHASE3-GOOGLE-OAUTH-SETUP.md. Actual Google clients and live credentials are still pending.
 
 Update 24 Dec 2026: Issue #7 records core owner-approved choices and owner-delegated defaults in docs/PHASE4-RULES.md, including selection, budget, captain, bench, transfers, prices and locking. This supersedes the two product-rule BLOCKED rows above; implementation and gate clearance remain pending. Actual competition/roster, physical device evidence, full scoring section 4.1 and legal L1–L7 remain open. Synthetic data is local-only.
+
+
+25 Dec 2026: Owner adopted NF-SCORING-v1.0 recommended proposal in project chat; see docs/PHASE5C-SCORING.md. This supersedes the missing scoring values blocker, not the independent 20 real-match calculations, validated match fact contract, or legal inputs. Scoring remains non-public.

@@ -39,6 +39,8 @@ jobs:
       - run: npm ci && npm run build
       - name: Match event workspace client logic
         run: node --test tests/Frontend/match-events.test.mjs
+      - name: Compare synthetic scoring reference
+        run: php tests/Scoring/compare.php tests/Scoring/synthetic-match.json
       - run: php artisan migrate --force
       - name: Backend tests (PostgreSQL)
         env:
