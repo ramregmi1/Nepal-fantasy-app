@@ -40,20 +40,31 @@ done
 adb -s emulator-5554 reverse tcp:8765 tcp:8765
 adb -s emulator-5554 shell wm size 1080x2160
 adb -s emulator-5554 shell wm density 420
-# Only the ephemeral checkout receives the SDK integration_test dependency
-# and test target. Production manifests, lockfile and entrypoint are unchanged.
+# Configure SDK integration_test and native JUnit runner only in the temporary
+# checkout. Native instrumentation reports through Android, not the host VM socket.
 mkdir -p mobile/integration_test
 cp tests/android/squad_acceptance_test.dart mobile/integration_test/
-python3 - <<'PY'
-from pathlib import Path
-p = Path('mobile/pubspec.yaml')
-s = p.read_text()
-assert s.count('dev_dependencies:\n') == 1
-p.write_text(s.replace('dev_dependencies:\n', 'dev_dependencies:\n  integration_test:\n    sdk: flutter\n'))
-PY
+python3 tests/android/prepare-instrumentation.py
+adb -s emulator-5554 logcat -c
 (
-  cd mobile
-  flutter pub get
-  flutter test integration_test/squad_acceptance_test.dart -d emulator-5554 --dart-define-from-file="$NF_PHASE4_FIXTURE_DIR/android-defines.json" --reporter expanded
-)
+  cd mobile || exit 1
+  flutter pub get || exit 1
+  # Generate pinned Flutter/Android build inputs using the exact test target.
+  flutter build apk --debug --target=integration_test/squad_acceptance_test.dart --dart-define-from-file="$NF_PHASE4_FIXTURE_DIR/android-defines.json" || exit 1
+  # Gradle expects comma-separated base64 key=value entries. Never print them.
+  defines="$(python3 - <<'PY'
+import base64, json, os, pathlib
+p = pathlib.Path(os.environ['NF_PHASE4_FIXTURE_DIR']) / 'android-defines.json'
+print(','.join(base64.b64encode(f'{key}={value}'.encode()).decode() for key, value in json.loads(p.read_text()).items()))
+PY
+)" || exit 1
+  cd android || exit 1
+  ANDROID_SERIAL=emulator-5554 ./gradlew --no-daemon app:connectedDebugAndroidTest \
+    -Ptarget="$PWD/../integration_test/squad_acceptance_test.dart" "-Pdart-defines=$defines"
+) || {
+  echo 'Android instrumentation failed. Inspecting crash buffer (synthetic token redacted).'
+  adb -s emulator-5554 logcat -d -b crash -t 150 | python3 -c 'import base64,json,os,pathlib,sys; token=json.loads((pathlib.Path(os.environ["NF_PHASE4_FIXTURE_DIR"])/"fixture.json").read_text())["token"]; print(sys.stdin.read().replace(token,"[REDACTED]").replace(base64.b64encode(("NF_ANDROID_TOKEN="+token).encode()).decode(),"[REDACTED]"))' || true
+  exit 1
+}
+python3 tests/android/verify-instrumentation.py
 php backend/tests/Integration/fixture.php --verify
