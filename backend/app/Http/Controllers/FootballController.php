@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Modules\Football\RosterImport;
 use App\Modules\Football\PilotDeadlinePolicy;
+use App\Modules\Football\PilotRosterPricePolicy;
 use App\Modules\Squads\InitialSquadService;
 use Carbon\CarbonImmutable as Time;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -66,8 +67,8 @@ class FootballController extends Controller
         } elseif ($table !== 'competitions') {
             DB::table('seasons')->where('id', $scope['season_id'])->lockForUpdate()->first();
         }
-        // Reload after the season lock so a waiting staff edit cannot use stale schedule state.
-        if ($id !== null && in_array($table, ['gameweeks', 'fixtures'], true)) {
+        // Reload after the season lock so a waiting staff edit cannot use stale schedule or roster state.
+        if ($id !== null && in_array($table, ['gameweeks', 'fixtures', 'players'], true)) {
             $old = DB::table($table)->find($id);
             abort_unless($old, 404);
         }
@@ -101,6 +102,9 @@ class FootballController extends Controller
             if (! Time::parse($current->deadline, 'UTC')->equalTo(Time::parse($row['deadline'], 'UTC'))) {
                 throw ValidationException::withMessages(['deadline' => 'A gameweek with a saved squad cannot change its deadline.']);
             }
+        }
+        if ($pilot && $table === 'players') {
+            app(PilotRosterPricePolicy::class)->validatePlayer((int) $row['season_id'], $row['source_id'], $row['price']);
         }
         if ($pilot && $table === 'gameweeks') {
             $pilot->validateGameweek($row, $old);

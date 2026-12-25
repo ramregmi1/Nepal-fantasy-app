@@ -59,7 +59,7 @@ final class PilotSquadRules
             if ($player['status'] === 'injured') {
                 $injured[] = $id;
             }
-            $units = $this->halfCredits($player['price'] ?? null);
+            $units = self::halfCredits($player['price'] ?? null);
             if ($units === null) {
                 $errors['price'][] = 'Every registered price must be in nonnegative half-credit increments.';
                 $completeCost = false;
@@ -122,7 +122,7 @@ final class PilotSquadRules
     }
 
     /** Parse authoritative DECIMAL values without floating-point rounding. */
-    private function halfCredits(mixed $value): ?int
+    public static function halfCredits(mixed $value): ?int
     {
         if (! is_string($value) && ! is_int($value)) {
             return null;
