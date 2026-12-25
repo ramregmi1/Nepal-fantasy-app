@@ -27,7 +27,7 @@ integrationCheck(getenv('CI') === 'true' && getenv('NF_PHASE4_HTTP_INTEGRATION')
 config(['fantasy.initial_squad_persistence' => true, 'cache.default' => 'array',
     'session.driver' => 'array', 'app.debug' => false]);
 
-// Only these three explicit instants are accepted. There is no HTTP clock route.
+// Only these three explicit instants are accepted. No application clock route.
 function integrationTime(string $dir): void
 {
     $clock = trim((string) file_get_contents($dir.'/clock'));
