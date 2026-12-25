@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "rule_version": "NF-SCORING-v1.0",
+  "rule_hash": "a4d43c0a070ece3cbac9882a9446c5076794ddd70788bccd19d21e717b8fe84a",
+  "matches": [
+    {
+      "match_id": "SYNTHETIC-001",
+      "kind": "synthetic",
+      "source_ref": "SYNTHETIC fact sheet 001",
+      "calculation_ref": "SYNTHETIC hand arithmetic 001",
+      "facts_preparer": "synthetic-operator-a",
+      "expected_calculator": "synthetic-calculator-b",
+      "fixture": {
+        "home_id": 1,
+        "away_id": 2
+      },
+      "roster": [
+        {
+          "id": 1,
+          "club_id": 1,
+          "position": "MID"
+        },
+        {
+          "id": 2,
+          "club_id": 1,
+          "position": "FWD"
+        },
+        {
+          "id": 3,
+          "club_id": 2,
+          "position": "DEF"
+        }
+      ],
+      "events": [
+        {
+          "event": {
+            "player_id": 1,
+            "type": "minutes_played",
+            "minute": null,
+            "value": 90
+          },
+          "occurrences": 1
+        },
+        {
+          "event": {
+            "player_id": 2,
+            "type": "minutes_played",
+            "minute": null,
+            "value": 90
+          },
+          "occurrences": 1
+        },
+        {
+          "event": {
+            "player_id": 3,
+            "type": "minutes_played",
+            "minute": null,
+            "value": 90
+          },
+          "occurrences": 1
+        },
+        {
+          "event": {
+            "player_id": 2,
+            "type": "goal",
+            "minute": 20,
+            "value": 1
+          },
+          "occurrences": 1
+        },
+        {
+          "event": {
+            "player_id": 1,
+            "type": "assist",
+            "minute": 20,
+            "value": 1
+          },
+          "occurrences": 1
+        }
+      ],
+      "facts": {
+        "disposition": "completed_regulation",
+        "home_score": 1,
+        "away_score": 0,
+        "goals": [
+          {
+            "scorer_id": 2,
+            "minute": 20,
+            "own_goal": false,
+            "assist_id": 1
+          }
+        ],
+        "concessions": [
+          {
+            "player_id": 1,
+            "goal_indexes": []
+          },
+          {
+            "player_id": 2,
+            "goal_indexes": []
+          },
+          {
+            "player_id": 3,
+            "goal_indexes": [
+              0
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "player_id": 1,
+          "points": 6
+        },
+        {
+          "player_id": 2,
+          "points": 6
+        },
+        {
+          "player_id": 3,
+          "points": 2
+        }
+      ]
+    }
+  ]
+}
