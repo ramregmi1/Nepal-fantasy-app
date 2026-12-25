@@ -72,6 +72,22 @@ final class PilotDeadlinePolicy
         $this->checkOrder((int) $row['season_id'], $current, $new);
     }
 
+    /** Reject changes to protected membership before attempting a fixture write. */
+    public function validateFixtureMembership(array $row, ?object $previous): void
+    {
+        $ids = array_unique([(int) $row['gameweek_id'], (int) ($previous->gameweek_id ?? $row['gameweek_id'])]);
+        foreach ($ids as $id) {
+            $week = DB::table('gameweeks')->where('season_id', $row['season_id'])->where('id', $id)->first();
+            abort_unless($week, 404);
+            if ($this->isProtected($week) && (! $previous
+                || (int) $previous->gameweek_id !== (int) $row['gameweek_id']
+                || (int) $previous->home_id !== (int) $row['home_id']
+                || (int) $previous->away_id !== (int) $row['away_id'])) {
+                $this->fail('kickoff', 'Fixture membership is fixed for a saved or closed gameweek.');
+            }
+        }
+    }
+
     /** Called after tentative fixture write; any error rolls back the whole staff transaction. */
     public function fixtureChanged(array $row, ?object $previous): void
     {

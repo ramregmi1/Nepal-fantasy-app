@@ -104,6 +104,8 @@ class FootballController extends Controller
         }
         if ($pilot && $table === 'gameweeks') {
             $pilot->validateGameweek($row, $old);
+        } elseif ($pilot && $table === 'fixtures') {
+            $pilot->validateFixtureMembership($row, $old);
         }
         try {
             if ($old) {
