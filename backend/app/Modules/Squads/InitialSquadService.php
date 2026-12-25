@@ -81,50 +81,57 @@ final class InitialSquadService
                 $snapshotId = DB::table('squad_gameweeks')->insertGetId($record + ['created_at' => $now]);
             }
 
-            $players = array_column($validated['players'], null, 'id');
-            $rows = [];
-            foreach ([
-                'starter' => $validated['starter_ids'],
-                'reserve_keeper' => [$validated['reserve_keeper_id']],
-                'outfield_bench' => $validated['outfield_bench_ids'],
-            ] as $role => $ids) {
-                foreach ($ids as $order => $id) {
-                    $rows[] = [
-                        'season_id' => $seasonId, 'squad_gameweek_id' => $snapshotId, 'player_id' => $id,
-                        'price_half_credits' => $validated['price_half_credits_by_player_id'][$id],
-                        'position' => $players[$id]['position'], 'status' => $players[$id]['status'],
-                        'role' => $role, 'selection_order' => $order,
-                    ];
-                }
-            }
-            DB::table('squad_players')->insert($rows);
+            DB::table('squad_players')->insert(self::selectionRows($validated, $seasonId, $snapshotId));
 
             // Roll back if the deadline elapsed during the write itself.
             abort_if(now()->utc()->greaterThanOrEqualTo($deadline), 409, 'The gameweek deadline has passed.');
-            return $this->load($userId, $seasonId);
+            return $this->load($userId, $seasonId, $weekId);
         }, 3);
+    }
+
+    public static function selectionRows(array $validated, int $seasonId, int $snapshotId): array
+    {
+        $players = array_column($validated['players'], null, 'id');
+        $rows = [];
+        foreach ([
+            'starter' => $validated['starter_ids'],
+            'reserve_keeper' => [$validated['reserve_keeper_id']],
+            'outfield_bench' => $validated['outfield_bench_ids'],
+        ] as $role => $ids) {
+            foreach ($ids as $order => $id) {
+                $rows[] = [
+                    'season_id' => $seasonId, 'squad_gameweek_id' => $snapshotId, 'player_id' => $id,
+                    'price_half_credits' => $validated['price_half_credits_by_player_id'][$id],
+                    'position' => $players[$id]['position'], 'status' => $players[$id]['status'],
+                    'role' => $role, 'selection_order' => $order,
+                ];
+            }
+        }
+        return $rows;
     }
 
     public function restore(Request $request): ?array
     {
         abort_unless(self::enabled(), 503, 'Squad saving is not yet available.');
-        $scope = $request->validate(['season_id' => 'required|integer|exists:seasons,id']);
+        $scope = $request->validate(['season_id' => 'required|integer|exists:seasons,id', 'gameweek_id' => 'sometimes|integer|min:1']);
         $seasonId = (int) $scope['season_id'];
-        return DB::transaction(function () use ($request, $seasonId) {
+        return DB::transaction(function () use ($request, $seasonId, $scope) {
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
-            return $this->load((int) $request->user()->id, $seasonId);
+            return $this->load((int) $request->user()->id, $seasonId, isset($scope['gameweek_id']) ? (int) $scope['gameweek_id'] : null);
         });
     }
 
-    private function load(int $userId, int $seasonId): ?array
+    public function load(int $userId, int $seasonId, ?int $weekId = null): ?array
     {
         $squad = DB::table('squads')->where('user_id', $userId)->where('season_id', $seasonId)->first();
         if (! $squad) {
             return null;
         }
-        $round = DB::table('squad_gameweeks')->where('squad_id', $squad->id)
-            ->where('gameweek_id', $squad->initial_gameweek_id)->first();
-        abort_unless($round, 409, 'Initial selection cannot be restored.');
+        $query = DB::table('squad_gameweeks')->where('squad_id', $squad->id);
+        $round = $weekId === null ? $query->orderByDesc('deadline')->orderByDesc('gameweek_id')->first() : $query->where('gameweek_id', $weekId)->first();
+        if (! $round) {
+            return null;
+        }
         $week = DB::table('gameweeks')->where('season_id', $seasonId)->where('id', $round->gameweek_id)->first();
         $deadline = Time::parse($round->deadline, 'UTC');
         $locked = ! $week || ! Time::parse($week->deadline, 'UTC')->equalTo($deadline)
@@ -146,6 +153,7 @@ final class InitialSquadService
             'starter_ids' => $ids('starter'), 'reserve_keeper_id' => $ids('reserve_keeper')[0],
             'outfield_bench_ids' => $ids('outfield_bench'), 'captain_id' => (int) $round->captain_id,
             'vice_captain_id' => (int) $round->vice_captain_id, 'players' => $players->values()->all(),
+            'free_transfers_start' => (int) $round->free_transfers_start, 'free_transfers_remaining' => (int) $round->free_transfers_remaining,
             'transfer_count' => (int) $round->transfer_count, 'transfer_deduction' => (int) $round->transfer_deduction,
         ];
     }
