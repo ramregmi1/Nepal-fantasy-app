@@ -83,7 +83,7 @@ it('saves and restores an initial selection only in the explicitly enabled test 
     $this->putJson('/api/v1/squad', $updated)->assertConflict();
 
     // Admin edit must not silently reopen a round with recorded squads.
-    $staff = User::factory()->create();
+    $staff = User::factory()->create(['google_id' => 'synthetic-deadline-staff', 'email_verified_at' => now()]);
     DB::table('staff_access')->insert(['email' => $staff->email, 'role' => 'admin']);
     Auth::forgetGuards();
     $this->actingAs($staff, 'web')->postJson("/admin/gameweeks/$week", [
