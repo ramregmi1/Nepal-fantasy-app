@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -65,25 +66,37 @@ void main() {
     },
   );
 
-  testWidgets('empty competition state can refresh after population', (tester) async {
+  testWidgets('empty competition state can refresh after population',
+      (tester) async {
     var calls = 0;
     final api = testApi((request) async {
       calls++;
-      return jsonResponse({'data': calls == 1 ? [] : [
-        {'id': 1, 'name': 'Synthetic League', 'seasons': [
-          {'id': 2, 'competition_id': 1, 'name': 'Synthetic Season'}
-        ]}
-      ]});
+      return jsonResponse({
+        'data': calls == 1
+            ? []
+            : [
+                {
+                  'id': 1,
+                  'name': 'Synthetic League',
+                  'seasons': [
+                    {'id': 2, 'competition_id': 1, 'name': 'Synthetic Season'}
+                  ]
+                }
+              ]
+      });
     });
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(
-      api: api, onExpired: () {}, onLogout: () {},
+    await tester.pumpWidget(MaterialApp(
+        home: BrowsePage(
+      api: api,
+      onExpired: () {},
+      onLogout: () {},
     )));
     await tester.pumpAndSettle();
     expect(find.text('No competitions are available yet.'), findsOneWidget);
     await tester.tap(find.text('Refresh competitions'));
     await tester.pumpAndSettle();
     expect(calls, 2);
-    expect(find.byType(DropdownButtonFormField<int>), findsOneWidget);
+    expect(find.byKey(const Key('season')), findsOneWidget);
   });
 
   testWidgets('a revoked session requests reauthentication', (tester) async {
@@ -182,13 +195,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.tap(find.byKey(const Key('season')));
       await tester.pumpAndSettle();
       for (final label in [
         'Test League · Test Season',
+        'Players',
         'Load more',
         'Retry',
       ]) {
+        if (label == 'Players') {
+          expect(find.textContaining('00:45 NPT'), findsOneWidget);
+        }
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
@@ -196,7 +213,7 @@ void main() {
       expect(find.text('Test 1'), findsOneWidget);
       expect(find.text('Test 2'), findsOneWidget);
       expect(find.textContaining('नेपाल'), findsNWidgets(2));
-      expect(find.textContaining('00:45 NPT'), findsOneWidget);
+
       expect(find.text('Load more'), findsNothing);
       await tester.enterText(find.byType(TextField), 'unlisted');
       await tester.pump(const Duration(milliseconds: 300));
@@ -254,7 +271,8 @@ void main() {
             'fixtures': List.generate(
                 4,
                 (i) => {
-                      'home': {'name': 'Club ${i + 1}'},
+                      'id': 4 - i,
+                      'home': {'name': 'Club ${4 - i}'},
                       'away': {'name': 'Visitors'},
                       'kickoff': '2027-01-02T12:15:00Z'
                     })
@@ -269,22 +287,78 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byKey(const Key('season')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sample · 2027').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Club 4'), findsNothing);
-    for (final label in ['View all 4 fixtures', 'Show fewer fixtures']) {
+    for (final label in ['Fixtures', 'Home']) {
       await tester.ensureVisible(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
+      if (label == 'Fixtures') {
+        await tester.scrollUntilVisible(find.text('Club 4'), 100,
+            scrollable: find.byType(Scrollable).first);
+      }
       expect(find.textContaining('Club 4'),
-          label.startsWith('View') ? findsOneWidget : findsNothing);
+          label == 'Fixtures' ? findsOneWidget : findsNothing);
     }
     await tester.scrollUntilVisible(
         find.textContaining('No players available'), 100,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Reset filters'), findsNothing);
+  });
+
+  testWidgets(
+      'Newest catalogue and resumed gameweek win over pending responses',
+      (t) async {
+    final catalogue = Completer<http.Response>(),
+        week = Completer<http.Response>();
+    int reads = 0, weeks = 0;
+    final api = testApi((r) async {
+      if (r.url.path.endsWith('competitions')) {
+        if (++reads == 1) return catalogue.future;
+        return jsonResponse({
+          'data': [
+            {
+              'id': 1,
+              'name': 'New league',
+              'seasons': [
+                {'id': 2, 'name': '2027'}
+              ]
+            }
+          ]
+        });
+      }
+      if (r.url.path.endsWith('current')) {
+        if (++weeks == 1) return week.future;
+        return jsonResponse({
+          'data': {'name': 'New week', 'fixtures': []}
+        });
+      }
+      return jsonResponse({
+        'data': [],
+        'meta': {'current_page': 1, 'last_page': 1}
+      });
+    });
+    addTearDown(api.close);
+    await t.pumpWidget(MaterialApp(
+        theme: fantasyTheme,
+        home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
+    await t.pump();
+    await t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    catalogue.complete(jsonResponse({'data': []}));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('season')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('New league · 2027'));
+    await t.pumpAndSettle();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    week.complete(jsonResponse({'data': null}));
+    await t.pumpAndSettle();
+    expect(find.text('New week'), findsOneWidget);
   });
 }

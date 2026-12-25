@@ -17,3 +17,14 @@ dev_dependencies:
   flutter_lints: 4.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/google.png
+    - assets/Manrope-OFL.txt
+    - assets/Noto-OFL.txt
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/Manrope.ttf
+    - family: Nepali
+      fonts:
+        - asset: assets/Devanagari.ttf

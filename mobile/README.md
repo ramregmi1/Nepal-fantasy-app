@@ -124,7 +124,7 @@ On the workstation connected to the phone, enable USB debugging for the test and
 
 1. Cancel the Google chooser and verify that sign-in remains usable. Sign in, restart the app and verify that the session restores.
 2. Pick a competition and season. Check the deadline and fixture kickoff against staging in Nepal time, including a phone set to another time zone.
-3. With more than three fixtures, expand and collapse the schedule. Test Clear search while typing and Reset filters after a search with no matches. Search for a known player, change position, clear search and load the next page. Under a simulated network interruption, retry the next page and confirm existing players remain visible.
+3. With more than three fixtures, open View all under Upcoming fixtures, check the fourth fixture and press Android Back to return Home. Test Clear search while typing and Reset filters after a search with no matches. Search for a known player, change position, clear search and load the next page. Under a simulated network interruption, retry the next page and confirm existing players remain visible.
 4. Change seasons while a search is pending. Verify old results never appear. Test an empty result and a season without an upcoming deadline.
 5. Sign in on a second installation. Sign out on the first, restart and verify the second can still refresh. With a test session revoked by an authorized operator, refresh and verify a return to sign-in.
 
@@ -140,3 +140,33 @@ On the workstation connected to the phone, enable USB debugging for the test and
 Single-account workflow (owner decision). Three review findings addressed on feature/phase3-mobile-review-fixes: keep the auth exchange guard until the underlying HTTP response settles after a UI timeout, claim the sign-in operation before secure-storage restoration, and parse/validate the protected host's JSON 401 body. Regression cases added for delayed response, overlapping restore retry and malformed/non-object/empty JSON. The client-side exchange guard covers an outstanding response in the running app; transport loss or app termination can still leave an ambiguous server outcome (server-side idempotency would be a separate API change). No backend or squad changes. Flutter and PowerShell are unavailable in this workspace, so execution is pending hosted CI / local Windows Setup; do not claim passes until results arrive. Previous PR head 7851075 passed CI but is not evidence for these changes. Owner reported successful emulator host response and authenticated empty browse screen; populated data, live staff sign-in, physical Android/staging and approved real roster remain open. PR #6 and PR #8 were merged while these fixes were prepared. Review follow-up CI before merging, then test the synthetic import.
 
 Run `.\test\windows-host-api-test.ps1` from mobile/ to verify response validation without contacting Laravel (also runs in Setup).
+
+## Account 2 · Phase 3 UI review
+
+Branch `feature/phase3-mobile-ui-redesign` targets `develop`. Keep the API and existing authentication exchange intact. Drafts #25 and #26 overlap the Flutter entry point and depend on later-phase work. Coordinate those changes separately before integration.
+
+![Sign-in, Home, Players and Fixtures using synthetic data](previews/overview.png)
+
+[Original sign-in](previews/before-login.png) · [Original Home](previews/before-home.png) · [All renders](previews/)
+
+The old scroll placed player search after the schedule. I reviewed public store screenshots for [Premier League](https://play.google.com/store/apps/details?id=com.pl.premierleague) and [UEFA Gaming](https://play.google.com/store/apps/details?id=com.uefa.eurofantasy) for player discovery and numeric hierarchy, plus [FotMob](https://play.google.com/store/apps/details?id=com.mobilefootie.wc2010) and [OneFootball](https://play.google.com/store/apps/details?id=de.motain.iliga) for fixture grouping and compact dark lists.
+
+- UI-1 establishes the dark theme, bundled Manrope and Noto Sans Devanagari fonts (OFL files in assets), original stadium illustration, shirt and club initials. Colours help distinguish positions and clubs. The initials are generated locally.
+- UI-2 covers restoration, Google sign-in, progress and errors. The [Google mark](https://developers.google.com/identity/images/g-logo.png) is used only for sign-in.
+- UI-3 adds persistent tab navigation, a season sheet, deadline countdown and previews. Pull down to refresh. The app requests the current week on resume and when a future deadline passes.
+- UI-4 provides searchable, paginated Players with read-only detail sheets, plus the complete Fixtures list grouped by Nepal date. Prices are API strings.
+- UI-5 covers Profile, sign-out confirmation, accessibility and regression checks. Profile uses the current in-memory Google account when available. Restored sessions can show a neutral Google label. Android supplies the installed version through MainActivity.
+
+### Evidence and follow-up
+
+Flutter 3.29.3 on Linux passed 31 tests, including 320×700 at 150% text, 360×800, 390×844, 412×915, landscape and tablet checks. PowerShell 7 passed 10 host API validation cases. The screenshots are actual Flutter widget renders with fictional HTTP responses at 390×844 logical pixels and 2× capture. The sample banner is test-only. The splash has no data. The widget host lacks Android package metadata. To refresh the individual after images from mobile with the pinned Flutter SDK on PATH, set FLUTTER_ROOT to its root and run the following commands.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/render_ui.dart
+montage previews/{login,home,players,fixtures}.png -tile 4x1 -geometry 360x+5+5 -background '#22344a' previews/overview.png
+```
+
+The local Linux runner has no Android SDK. Check the PR mobile job for the debug build. On a signed Android device follow the checklist above, verify the version on Profile, cancel and confirm sign-out, and check accessibility with TalkBack. Live OAuth, staging, performance and physical Android acceptance remain open.
