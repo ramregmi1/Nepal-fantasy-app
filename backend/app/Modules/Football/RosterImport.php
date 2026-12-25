@@ -76,7 +76,7 @@ class RosterImport
         try {
             DB::transaction(function () use ($clubs, $players, $season, $confirm) {
                 DB::table('seasons')->where('id', $season)->lockForUpdate()->first();
-                if (InitialSquadService::enabled()) {
+                if (InitialSquadService::enabledForSeason($season)) {
                     // Both preview and confirmation check the same locked authoritative prices.
                     app(PilotRosterPricePolicy::class)->validateImport($season, array_values($players));
                 }

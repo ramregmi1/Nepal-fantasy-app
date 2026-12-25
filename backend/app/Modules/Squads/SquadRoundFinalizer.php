@@ -11,13 +11,16 @@ final class SquadRoundFinalizer
 {
     public function finalizeSeason(int $seasonId, TransferRules $rules): int
     {
-        if (! InitialSquadService::enabled()) {
+        if (! InitialSquadService::enabledForSeason($seasonId)) {
             throw new \DomainException('Squad finalization is disabled.');
         }
 
         return DB::transaction(function () use ($seasonId, $rules) {
             if (! DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first()) {
                 throw new \DomainException('Season not found.');
+            }
+            if (! InitialSquadService::enabledForSeason($seasonId)) {
+                throw new \DomainException('Squad finalization is disabled for this season.');
             }
             // Use a single server-time cutoff after taking the same lock as squad writes.
             $cutoff = now()->utc()->toDateTimeString();

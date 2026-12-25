@@ -16,9 +16,31 @@ final class InitialSquadService
         return app()->environment('testing') && config('fantasy.initial_squad_persistence') === true;
     }
 
+    /** Explicit local-only scope. The existing automated-test gate is unchanged. */
+    public static function localPilotConfigured(): bool
+    {
+        $id = filter_var(config('fantasy.local_synthetic_squad_season_id'), FILTER_VALIDATE_INT);
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+        return app()->environment('local') && config('app.debug') === true
+            && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true)
+            && $id !== false && $id > 0;
+    }
+
+    public static function enabledForSeason(int $seasonId): bool
+    {
+        if (self::enabled()) {
+            return true;
+        }
+        return self::localPilotConfigured()
+            && $seasonId === (int) config('fantasy.local_synthetic_squad_season_id')
+            && DB::table('seasons as s')->join('competitions as c', 'c.id', '=', 's.competition_id')
+                ->where('s.id', $seasonId)->where('s.is_synthetic', true)
+                ->where('c.is_synthetic', true)->exists();
+    }
+
     public function save(Request $request, SquadValidator $validator, PilotSquadRules $rules): array
     {
-        abort_unless(self::enabled(), 503, 'Squad saving is not yet available.');
+        abort_unless(self::enabled() || self::localPilotConfigured(), 503, 'Squad saving is not yet available.');
         $input = $request->validate([
             'season_id' => 'required|integer|exists:seasons,id',
             'expected_version' => 'required|integer|min:0',
@@ -29,6 +51,7 @@ final class InitialSquadService
         return DB::transaction(function () use ($request, $validator, $rules, $seasonId, $userId, $input) {
             // Shared with staff roster writes, deadline edits, and the local seed.
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
+            abort_unless(self::enabledForSeason($seasonId), 503, 'Squad saving is not available for this season.');
             $squad = DB::table('squads')->where('user_id', $userId)->where('season_id', $seasonId)->first();
             $existing = $squad ? DB::table('squad_gameweeks')->where('squad_id', $squad->id)
                 ->where('gameweek_id', $squad->initial_gameweek_id)->first() : null;
@@ -114,11 +137,12 @@ final class InitialSquadService
 
     public function restore(Request $request): ?array
     {
-        abort_unless(self::enabled(), 503, 'Squad saving is not yet available.');
+        abort_unless(self::enabled() || self::localPilotConfigured(), 503, 'Squad saving is not yet available.');
         $scope = $request->validate(['season_id' => 'required|integer|exists:seasons,id', 'gameweek_id' => 'sometimes|integer|min:1']);
         $seasonId = (int) $scope['season_id'];
         return DB::transaction(function () use ($request, $seasonId, $scope) {
             abort_unless(DB::table('seasons')->where('id', $seasonId)->lockForUpdate()->first(), 404);
+            abort_unless(self::enabledForSeason($seasonId), 503, 'Squad saving is not available for this season.');
             return $this->load((int) $request->user()->id, $seasonId, isset($scope['gameweek_id']) ? (int) $scope['gameweek_id'] : null);
         });
     }

@@ -106,7 +106,7 @@ class MobileFootballController extends Controller
 
     public function squad(Request $request, SquadValidator $validator, PilotSquadRules $rules, InitialSquadService $service)
     {
-        if (InitialSquadService::enabled()) {
+        if (InitialSquadService::enabled() || InitialSquadService::localPilotConfigured()) {
             return response()->json(['data' => $service->save($request, $validator, $rules)]);
         }
         $validator->validate($request, $rules);

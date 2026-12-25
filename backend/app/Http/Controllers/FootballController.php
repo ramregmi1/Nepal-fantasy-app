@@ -78,7 +78,8 @@ class FootballController extends Controller
             $old = DB::table($table)->find($id);
             abort_unless($old, 404);
         }
-        $pilot = InitialSquadService::enabled() ? app(PilotDeadlinePolicy::class) : null;
+        $pilot = (InitialSquadService::enabled() || (isset($scope['season_id']) && InitialSquadService::enabledForSeason((int) $scope['season_id'])))
+            ? app(PilotDeadlinePolicy::class) : null;
         $unique = fn ($field) => Rule::unique($table, $field)->where(fn ($q) => $q->where($scope))->ignore($id);
         if ($table != 'fixtures') {
             $rules['name'] = [...explode('|', self::NAME), ...($table == 'players' ? [] : [$unique('name')])];
