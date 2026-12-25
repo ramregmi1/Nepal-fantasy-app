@@ -247,3 +247,8 @@ Branch feature/mobile-fantasy-experience is stacked on UI draft PR #25 (e22c069)
 
 
 UI verification follow-up: first hosted run 51780077508 passed backend and Windows, Flutter analysis, and 48 widget/unit tests; one old browse test failed because it still scrolled the overview for a player after the roster moved into its own destination (two opt-in tests skipped). Update that test to navigate to Roster before asserting the same player; no behavior or assertions removed. Independent visual preview run 51780077557 passed and published five synthetic PNGs; Phase 4 HTTP passed. Fresh combined checks pending after this test-only fix.
+
+
+## Backend schedule correction — 25 Dec 2026 (draft)
+
+Branch feature/backend-fixture-schedule from feature/mobile-fantasy-experience (fcd5193). Added authenticated read-only GET /gameweeks and GET /fixtures with season scope, pagination and explicit cutoff/kickoff classifications. Locked weeks and their upcoming fixtures remain visible without reopening deadlines; /gameweeks/current unchanged. New MobileScheduleController, routes, MobileScheduleTest, OpenAPI entries and docs/MOBILE-SCHEDULE-API.md cover the owner-observed failure, UI handoff, OAuth/transfer audit and divergent local schema. Added branch to existing Android acceptance workflow. No Flutter, migrations, credentials, source data or feature-gate changes. Local PHP/Composer/Flutter unavailable; hosted tests pending at implementation. Keep draft until CI/review. Account 2 can consume the additive reads in a separate UI change; real OAuth/device evidence and local schema reconciliation remain HOLD. No merge or local cutover without owner approval.

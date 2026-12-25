@@ -1,7 +1,7 @@
 name: Phase 4 Android acceptance
 on:
   push:
-    branches: [feature/phase4d-android-acceptance, feature/phase4d-android-instrumentation-fix, feature/phase5-verified-integration, feature/mobile-ui-refresh, feature/mobile-fantasy-experience]
+    branches: [feature/phase4d-android-acceptance, feature/phase4d-android-instrumentation-fix, feature/phase5-verified-integration, feature/mobile-ui-refresh, feature/mobile-fantasy-experience, feature/backend-fixture-schedule]
   workflow_dispatch:
 permissions:
   contents: read
