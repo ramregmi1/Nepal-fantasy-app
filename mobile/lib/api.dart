@@ -186,7 +186,8 @@ class FantasyApi {
     });
     final meta = result['meta'] as Map<String, dynamic>;
     return PlayerPage((result['data'] as List).cast<Map<String, dynamic>>(),
-        meta['current_page'] as int, meta['last_page'] as int);
+        meta['current_page'] as int, meta['last_page'] as int,
+        total: meta['total'] is int ? meta['total'] as int : null);
   }
 
   T _decodeSquad<T>(T Function() decode) {
@@ -261,8 +262,9 @@ class FantasyApi {
 }
 
 class PlayerPage {
-  const PlayerPage(this.players, this.page, this.lastPage);
+  const PlayerPage(this.players, this.page, this.lastPage, {this.total});
   final List<Map<String, dynamic>> players;
   final int page;
   final int lastPage;
+  final int? total;
 }

@@ -35,6 +35,8 @@ void main() {
     await tester.tap(find.text('Test League · 2027').last);
     await tester.pumpAndSettle();
     expect(find.text('No upcoming deadline'), findsOneWidget);
+    await tester.tap(find.text('Roster'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Anil'), 100, scrollable: find.byType(Scrollable).first);
     expect(find.text('Anil'), findsOneWidget);
     api.close();

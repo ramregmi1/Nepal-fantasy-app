@@ -31,7 +31,8 @@ String nepalTime(Object? timestamp) {
 void main() => runApp(const NepalFantasyApp());
 
 class NepalFantasyApp extends StatelessWidget {
-  const NepalFantasyApp({super.key});
+  const NepalFantasyApp({super.key, this.home});
+  final Widget? home;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -67,7 +68,7 @@ class NepalFantasyApp extends StatelessWidget {
             ),
           ),
         ),
-        home: const SessionGate(),
+        home: home ?? const SessionGate(),
       );
 }
 
@@ -294,6 +295,7 @@ class _BrowsePageState extends State<BrowsePage> {
   bool loadingWeek = false;
   bool showAllFixtures = false;
   int selectedView = 0;
+  int? playerTotal, rosterTotal;
   int page = 1, lastPage = 1, searchVersion = 0, weekVersion = 0;
   final search = TextEditingController();
   Timer? debounce;
@@ -328,7 +330,8 @@ class _BrowsePageState extends State<BrowsePage> {
       showAllFixtures = false;
       season = id; position = null; players = []; gameweek = null;
       searchVersion++; weekVersion++; loadingPlayers = false; loadingWeek = false;
-      page = 1; lastPage = 1; error = null; weekError = null;
+      page = 1; lastPage = 1; playerTotal = null; rosterTotal = null;
+      error = null; weekError = null;
     });
     if (id != null) { unawaited(loadWeek()); unawaited(loadPlayers()); }
   }
@@ -349,13 +352,14 @@ class _BrowsePageState extends State<BrowsePage> {
     final id = season;
     if (id == null) return;
     final version = ++searchVersion;
-    setState(() { loadingPlayers = true; error = null; if (!append) { players = []; page = 1; lastPage = 1; } });
+    setState(() { loadingPlayers = true; error = null; if (!append) { players = []; page = 1; lastPage = 1; playerTotal = null; } });
     try {
       final value = await widget.api.players(id, search.text.trim(), position, append ? page + 1 : 1);
       if (mounted && version == searchVersion) {
         setState(() {
           players = append ? [...players, ...value.players] : value.players;
-          page = value.page; lastPage = value.lastPage;
+          page = value.page; lastPage = value.lastPage; playerTotal = value.total;
+          if (position == null && search.text.trim().isEmpty) rosterTotal = value.total;
         });
       }
     } catch (e) { if (mounted && version == searchVersion) handle(e); }
@@ -366,7 +370,7 @@ class _BrowsePageState extends State<BrowsePage> {
     debounce?.cancel();
     // Invalidate an in-flight response immediately, even during the debounce.
     searchVersion++;
-    setState(() { loadingPlayers = true; error = null; players = []; });
+    setState(() { loadingPlayers = true; error = null; players = []; playerTotal = null; });
     debounce = Timer(const Duration(milliseconds: 300), () { if (mounted) unawaited(loadPlayers()); });
   }
 
@@ -401,6 +405,44 @@ class _BrowsePageState extends State<BrowsePage> {
     );
   }
 
+  Widget clubMark(String name, Color color) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final initials = words.isEmpty ? '?' : words.length == 1
+        ? words.first.characters.take(2).join()
+        : words.first.characters.first + words.last.characters.first;
+    return Container(width: 40, height: 40, alignment: Alignment.center,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Text(initials.toUpperCase(), style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w900)));
+  }
+
+  Widget fixtureTile(dynamic f) {
+    final home = f['home']['name'].toString();
+    final away = f['away']['name'].toString();
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Expanded(child: Column(children: [
+          clubMark(home, const Color(0xffd2eee9)),
+          const SizedBox(height: 4),
+          Text(home, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
+        ])),
+        Expanded(flex: 2, child: Column(children: [
+          const Text('VS', style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(nepalTime(f['kickoff']), textAlign: TextAlign.center,
+            style: const TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600)),
+        ])),
+        Expanded(child: Column(children: [
+          clubMark(away, const Color(0xffffe5b0)),
+          const SizedBox(height: 4),
+          Text(away, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
+        ])),
+      ]),
+    );
+  }
+
   Widget weekCard() {
     final gw = gameweek;
     final fixtures = (gw?['fixtures'] as List?) ?? [];
@@ -431,14 +473,8 @@ class _BrowsePageState extends State<BrowsePage> {
           Text('Deadline: ${nepalTime(gw['deadline_nepal'] ?? gw['deadline'])}', style: const TextStyle(color: Color(0xffc8ded7))),
           const SizedBox(height: 12),
           Text('${fixtures.length} ${fixtures.length == 1 ? 'fixture' : 'fixtures'}', style: const TextStyle(color: Colors.white)),
-          for (final f in fixtures.take(showAllFixtures ? fixtures.length : 3))
-            Padding(padding: const EdgeInsets.only(top: 5),
-              child: Container(
-                width: double.infinity, padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0x16ffffff), borderRadius: BorderRadius.circular(10)),
-                child: Text('${f['home']['name']}  vs  ${f['away']['name']}\n${nepalTime(f['kickoff'])}', style: const TextStyle(color: Colors.white, height: 1.35)),
-              )),
-          if (fixtures.length > 3)
+          for (final f in fixtures.take(selectedView == 0 ? 1 : (showAllFixtures ? fixtures.length : 3))) fixtureTile(f),
+          if (selectedView == 1 && fixtures.length > 3)
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: const Color(0xff9ce6bc)),
               onPressed: () => setState(() => showAllFixtures = !showAllFixtures),
@@ -449,6 +485,48 @@ class _BrowsePageState extends State<BrowsePage> {
       ]),
     );
   }
+
+  void showPlayer(Map<String, dynamic> player) {
+    final club = player['club'] as Map;
+    final fixtures = (gameweek?['fixtures'] as List?) ?? const [];
+    final clubId = club['id'];
+    final matches = clubId == null ? const [] : fixtures.where((f) =>
+      f['home']['id'] == clubId || f['away']['id'] == clubId).toList();
+    showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.checkroom, size: 54, color: Theme.of(ctx).colorScheme.primary),
+          const SizedBox(height: 12),
+          Text('${player['name']}', textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: ink)),
+          Text('${club['name']} · ${player['position']}', textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: detailStat('Price', '${player['price']} credits')),
+            const SizedBox(width: 8),
+            Expanded(child: detailStat('Availability', '${player['status']}')),
+          ]),
+          const SizedBox(height: 16),
+          const Text('Upcoming fixtures', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+          if (matches.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(loadingWeek || weekError != null ? 'Schedule not available. Refresh the match schedule.' : 'No scheduled fixture for this club in the upcoming gameweek.')),
+          for (final f in matches) fixtureTile(f),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ]),
+      )));
+  }
+
+  Widget detailStat(String label, String value) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      const SizedBox(height: 4),
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+    ]),
+  );
 
   Widget playerTile(Map<String, dynamic> player) {
     final position = player['position'];
@@ -463,6 +541,7 @@ class _BrowsePageState extends State<BrowsePage> {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xffe0e5ed))),
       child: ListTile(
+        onTap: () => showPlayer(player),
         leading: Container(width: 46, height: 46,
           decoration: BoxDecoration(color: color.withAlpha(22), borderRadius: BorderRadius.circular(12)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -478,6 +557,55 @@ class _BrowsePageState extends State<BrowsePage> {
       ),
     );
   }
+
+  void setView(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() => selectedView = index);
+  }
+
+  Widget overviewActions() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (canOpenSquad) ...[
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: const Color(0xffd2eee9), borderRadius: BorderRadius.circular(18)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [
+              Icon(Icons.sports_soccer, color: green, size: 29),
+              SizedBox(width: 10),
+              Expanded(child: Text('Your fantasy squad', style: TextStyle(color: ink, fontWeight: FontWeight.w900, fontSize: 20))),
+            ]),
+            const SizedBox(height: 6),
+            const Text('Select your 15 players, starting XI and captain.'),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: widget.signingOut ? null : openSquad,
+              icon: const Icon(Icons.arrow_forward), label: const Text('Open squad · Test API')),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
+      Row(children: [
+        Expanded(child: shortcut(Icons.groups, 'Player market', rosterTotal == null
+            ? 'Browse players' : '$rosterTotal registered', () => setView(2))),
+        const SizedBox(width: 10),
+        Expanded(child: shortcut(Icons.calendar_month, 'Match schedule',
+            gameweek == null ? 'See schedule' : '${(gameweek?['fixtures'] as List?)?.length ?? 0} upcoming', () => setView(1))),
+      ]),
+    ]);
+  }
+
+  Widget shortcut(IconData icon, String label, String subtitle, VoidCallback action) =>
+    Card(color: Colors.white, elevation: 0, margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xffe0e5ed))),
+      child: InkWell(onTap: action, borderRadius: BorderRadius.circular(16),
+        child: Padding(padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: green, size: 26),
+            const SizedBox(height: 8),
+            Text(label, style: const TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15)),
+            Text(subtitle, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          ]))),
+    );
 
   bool get canOpenSquad => kDebugMode && widget.showSquadPreview && widget.api.token != null && season != null;
 
@@ -497,9 +625,10 @@ class _BrowsePageState extends State<BrowsePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      backgroundColor: ink, foregroundColor: Colors.white,
       title: const Row(children: [
-        Icon(Icons.sports_soccer, color: green), SizedBox(width: 8),
-        Flexible(child: Text('Nepal Fantasy', style: TextStyle(fontWeight: FontWeight.w800, color: ink))),
+        Icon(Icons.sports_soccer, color: accent), SizedBox(width: 8),
+        Flexible(child: Text('Nepal Fantasy', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white))),
       ]),
       actions: [IconButton(tooltip: 'Refresh data', onPressed: widget.signingOut ? null : refreshView, icon: const Icon(Icons.refresh)), IconButton(tooltip: 'Sign out', onPressed: widget.signingOut ? null : widget.onLogout,
           icon: const Icon(Icons.logout))],
@@ -508,8 +637,7 @@ class _BrowsePageState extends State<BrowsePage> {
       selectedIndex: selectedView,
       onDestinationSelected: (index) {
         if (index == 3) { openSquad(); return; }
-        FocusScope.of(context).unfocus();
-        setState(() => selectedView = index);
+        setView(index);
       },
       destinations: [
         const NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Overview'),
@@ -537,14 +665,13 @@ class _BrowsePageState extends State<BrowsePage> {
           if (selectedView != 2) ...[
             const SizedBox(height: 12), weekCard(),
           ],
-          if (selectedView == 0 && canOpenSquad) ...[
-            const SizedBox(height: 10),
-            FilledButton.icon(onPressed: widget.signingOut ? null : openSquad,
-              icon: const Icon(Icons.sports_soccer), label: const Text('Open squad · Test API')),
+          if (selectedView == 0) ...[
+            const SizedBox(height: 12),
+            overviewActions(),
           ],
-          if (selectedView != 1) ...[
+          if (selectedView == 2) ...[
           const SizedBox(height: 18),
-          const Text('Players', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: ink)),
+          if (playerTotal != null) Text('$playerTotal results', style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
           const SizedBox(height: 12),
           TextField(controller: search, onChanged: onSearch, maxLength: 100,
             textInputAction: TextInputAction.search,
