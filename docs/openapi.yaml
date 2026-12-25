@@ -126,6 +126,66 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Validation'}
         '429': {$ref: '#/components/responses/Throttled'}
+  /gameweeks:
+    get:
+      operationId: listGameweeks
+      summary: Browse all gameweeks, including locked deadlines
+      description: Deadline status describes the scheduled cutoff, not squad eligibility or match completion. Independent of currentGameweek.
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PerPage'}
+        - name: deadline_status
+          in: query
+          schema: {type: string, enum: [open, locked]}
+      responses:
+        '200':
+          description: Gameweeks ordered by deadline and ID ascending
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/ScheduleGameweek'}
+                  meta: {$ref: '#/components/schemas/SchedulePage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /fixtures:
+    get:
+      operationId: listFixtures
+      summary: Browse fixtures independently of open deadlines
+      description: Kickoff status is clock-based only. No live or final result is implied.
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PerPage'}
+        - name: gameweek_id
+          in: query
+          description: Must belong to the selected season.
+          schema: {type: integer, minimum: 1}
+        - name: kickoff_status
+          in: query
+          schema: {type: string, enum: [upcoming, kickoff_passed]}
+      responses:
+        '200':
+          description: Fixtures ordered by kickoff and ID ascending (including locked gameweeks)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/ScheduleFixture'}
+                  meta: {$ref: '#/components/schemas/SchedulePage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
   /players:
     get:
       operationId: listPlayers
@@ -297,7 +357,52 @@ components:
       in: query
       required: true
       schema: {type: integer}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+    PerPage:
+      name: per_page
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 25}
   schemas:
+    SchedulePage:
+      type: object
+      required: [current_page, last_page, per_page, total]
+      properties:
+        current_page: {type: integer}
+        last_page: {type: integer}
+        per_page: {type: integer}
+        total: {type: integer}
+    ScheduleGameweek:
+      type: object
+      required: [id, season_id, name, deadline, deadline_nepal, deadline_status]
+      properties:
+        id: {type: integer}
+        season_id: {type: integer}
+        name: {type: string}
+        deadline: {type: string, format: date-time}
+        deadline_nepal: {type: string, format: date-time}
+        deadline_status:
+          type: string
+          enum: [open, locked]
+          description: Open strictly before the deadline; locked at or after the deadline. Does not grant write permission.
+    ScheduleFixture:
+      type: object
+      required: [id, season_id, gameweek_id, kickoff, kickoff_nepal, kickoff_status, home, away, gameweek]
+      properties:
+        id: {type: integer}
+        season_id: {type: integer}
+        gameweek_id: {type: integer}
+        kickoff: {type: string, format: date-time}
+        kickoff_nepal: {type: string, format: date-time}
+        kickoff_status:
+          type: string
+          enum: [upcoming, kickoff_passed]
+          description: Upcoming strictly before kickoff; kickoff_passed at or after. Not live or final match status.
+        home: {$ref: '#/components/schemas/Club'}
+        away: {$ref: '#/components/schemas/Club'}
+        gameweek: {$ref: '#/components/schemas/ScheduleGameweek'}
     TransferSelection:
       type: object
       required: [season_id, gameweek_id, expected_version, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id, replacements]
