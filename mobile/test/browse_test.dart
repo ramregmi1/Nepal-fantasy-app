@@ -9,33 +9,60 @@ import 'package:nepal_fantasy/main.dart';
 void main() {
   testWidgets('sign-in shows a working action and busy state', (tester) async {
     var pressed = false;
-    await tester.pumpWidget(MaterialApp(home: SignInPage(busy: false, onSignIn: () => pressed = true)));
+    await tester.pumpWidget(MaterialApp(
+        home: SignInPage(busy: false, onSignIn: () => pressed = true)));
     await tester.ensureVisible(find.text('Continue with Google'));
     await tester.tap(find.text('Continue with Google'));
     expect(pressed, isTrue);
-    await tester.pumpWidget(MaterialApp(home: SignInPage(busy: true, onSignIn: () {})));
+    await tester
+        .pumpWidget(MaterialApp(home: SignInPage(busy: true, onSignIn: () {})));
     expect(find.text('Signing in…'), findsOneWidget);
   });
 
-  testWidgets('browse shows competition selection, upcoming state and a player', (tester) async {
-    final api = FantasyApi(baseUrl: 'https://example.com/api/v1', client: MockClient((request) async {
-      final path = request.url.path;
-      final data = path.endsWith('/competitions')
-        ? {'data': [{'id': 1, 'name': 'Test League', 'seasons': [{'id': 2, 'name': '2027'}]}]}
-        : path.endsWith('/gameweeks/current')
-          ? {'data': null}
-          : {'data': [{'name': 'Anil', 'position': 'MID', 'price': '4.50', 'status': 'active', 'club': {'name': 'Test Club'}}],
-             'meta': {'current_page': 1, 'last_page': 1}};
-      return http.Response(jsonEncode(data), 200);
-    }));
-    await tester.pumpWidget(MaterialApp(home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
+  testWidgets('browse shows competition selection, upcoming state and a player',
+      (tester) async {
+    final api = FantasyApi(
+        baseUrl: 'https://example.com/api/v1',
+        client: MockClient((request) async {
+          final path = request.url.path;
+          final data = path.endsWith('/competitions')
+              ? {
+                  'data': [
+                    {
+                      'id': 1,
+                      'name': 'Test League',
+                      'seasons': [
+                        {'id': 2, 'name': '2027'}
+                      ]
+                    }
+                  ]
+                }
+              : path.endsWith('/gameweeks/current')
+                  ? {'data': null}
+                  : {
+                      'data': [
+                        {
+                          'name': 'Anil',
+                          'position': 'MID',
+                          'price': '4.50',
+                          'status': 'active',
+                          'club': {'name': 'Test Club'}
+                        }
+                      ],
+                      'meta': {'current_page': 1, 'last_page': 1}
+                    };
+          return http.Response(jsonEncode(data), 200);
+        }));
+    await tester.pumpWidget(MaterialApp(
+        home: BrowsePage(api: api, onExpired: () {}, onLogout: () {})));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byKey(const Key('season')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test League · 2027').last);
     await tester.pumpAndSettle();
     expect(find.text('No upcoming deadline'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Anil'), 100, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Anil'), 100,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Anil'), findsOneWidget);
     api.close();
   });

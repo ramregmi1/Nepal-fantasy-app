@@ -1,0 +1,515 @@
+part of 'main.dart';
+
+class BrowsePage extends StatefulWidget {
+  const BrowsePage(
+      {super.key,
+      required this.api,
+      required this.onExpired,
+      required this.onLogout,
+      this.signingOut = false,
+      this.sessionMessage,
+      this.clock,
+      this.name,
+      this.email});
+  final DateTime Function()? clock;
+  final String? name, email;
+  final FantasyApi api;
+  final VoidCallback onExpired;
+  final VoidCallback onLogout;
+  final bool signingOut;
+  final String? sessionMessage;
+  @override
+  State<BrowsePage> createState() => _BrowsePageState();
+}
+
+class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
+  List<Map<String, dynamic>>? competitions;
+  List<Map<String, dynamic>> players = [];
+  Map<String, dynamic>? gameweek;
+  int? season;
+  String? position;
+  String? error;
+  String? weekError;
+  bool loading = true;
+  bool loadingPlayers = false;
+  bool loadingWeek = false;
+  int tab = 0;
+  Timer? tick;
+  List<Map<String, dynamic>> preview = [];
+  DateTime get now => widget.clock?.call() ?? DateTime.now().toUtc();
+  DateTime? get deadline => DateTime.tryParse(
+      '${gameweek?['deadline_nepal'] ?? gameweek?['deadline']}');
+  void schedule() {
+    tick?.cancel();
+    final remaining = deadline?.difference(now);
+    if (remaining == null || remaining.isNegative || remaining == Duration.zero)
+      return;
+    tick = Timer(
+        remaining > const Duration(minutes: 1)
+            ? const Duration(minutes: 1)
+            : remaining, () {
+      if (!mounted) return;
+      if (!deadline!.isAfter(now)) {
+        unawaited(loadWeek());
+      } else {
+        setState(() {});
+        schedule();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !loadingWeek &&
+        !widget.signingOut) unawaited(loadWeek());
+  }
+
+  int page = 1, lastPage = 1, searchVersion = 0, weekVersion = 0;
+  final search = TextEditingController();
+  Timer? debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    loadCompetitions();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    tick?.cancel();
+    debounce?.cancel();
+    search.dispose();
+    super.dispose();
+  }
+
+  void handle(Object e, {bool week = false}) {
+    if (e is ApiFailure && e.unauthorized) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      widget.onExpired();
+      return;
+    }
+    final message =
+        e is ApiFailure ? e.message : 'Unable to load data. Please retry.';
+    if (mounted)
+      setState(() {
+        if (week) {
+          weekError = message;
+        } else {
+          error = message;
+        }
+      });
+  }
+
+  Future<void> loadCompetitions() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final data = await widget.api.competitions();
+      if (mounted) setState(() => competitions = data);
+    } catch (e) {
+      if (mounted) handle(e);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void selectSeason(int? id) {
+    debounce?.cancel();
+    search.clear();
+    setState(() {
+      preview = [];
+      tick?.cancel();
+      season = id;
+      position = null;
+      players = [];
+      gameweek = null;
+      page = 1;
+      lastPage = 1;
+      error = null;
+      weekError = null;
+    });
+    if (id != null) {
+      unawaited(loadWeek());
+      unawaited(loadPlayers());
+    }
+  }
+
+  Future<void> loadWeek() async {
+    final id = season;
+    if (id == null) return;
+    final version = ++weekVersion;
+    setState(() {
+      loadingWeek = true;
+      weekError = null;
+    });
+    try {
+      final value = await widget.api.currentGameweek(id);
+      if (mounted && version == weekVersion) {
+        setState(() => gameweek = value);
+        schedule();
+      }
+    } catch (e) {
+      if (mounted && version == weekVersion) handle(e, week: true);
+    } finally {
+      if (mounted && version == weekVersion)
+        setState(() => loadingWeek = false);
+    }
+  }
+
+  Future<void> loadPlayers({bool append = false}) async {
+    final id = season;
+    if (id == null) return;
+    final version = ++searchVersion;
+    setState(() {
+      loadingPlayers = true;
+      error = null;
+      if (!append) {
+        players = [];
+        page = 1;
+        lastPage = 1;
+      }
+    });
+    try {
+      final value = await widget.api
+          .players(id, search.text.trim(), position, append ? page + 1 : 1);
+      if (mounted && version == searchVersion) {
+        setState(() {
+          players = append ? [...players, ...value.players] : value.players;
+          if (!append && position == null && search.text.trim().isEmpty)
+            preview = players.take(3).toList();
+          page = value.page;
+          lastPage = value.lastPage;
+        });
+      }
+    } catch (e) {
+      if (mounted && version == searchVersion) handle(e);
+    } finally {
+      if (mounted && version == searchVersion)
+        setState(() => loadingPlayers = false);
+    }
+  }
+
+  void onSearch(String value) {
+    debounce?.cancel();
+    // Invalidate an in-flight response immediately, even during the debounce.
+    searchVersion++;
+    setState(() {
+      loadingPlayers = true;
+      error = null;
+      players = [];
+    });
+    debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) unawaited(loadPlayers());
+    });
+  }
+
+  void clearSearch({bool resetPosition = false}) {
+    debounce?.cancel();
+    FocusScope.of(context).unfocus();
+    search.clear();
+    if (resetPosition) position = null;
+    unawaited(loadPlayers());
+  }
+
+  Map<int, String> get choices => {
+        for (final c in competitions ?? [])
+          for (final s in c['seasons'])
+            s['id'] as int: '${c['name']} · ${s['name']}'
+      };
+  Future<void> choose() async {
+    final choice = await showModalBottomSheet<int>(
+        context: context,
+        useSafeArea: true,
+        builder: (ctx) => ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
+                children: [
+                  Text('Choose a season', style: type(22)),
+                  gap,
+                  for (final entry in choices.entries)
+                    ListTile(
+                        shape:
+                            const RoundedRectangleBorder(borderRadius: radius),
+                        selectedTileColor: panel,
+                        selected: season == entry.key,
+                        leading: const Icon(Icons.emoji_events_outlined),
+                        title: Text(entry.value),
+                        trailing: season == entry.key
+                            ? const Icon(Icons.check_circle)
+                            : null,
+                        onTap: () => Navigator.pop(ctx, entry.key))
+                ]));
+    if (mounted && choice != null && choice != season) selectSeason(choice);
+  }
+
+  void navigate(int i) {
+    FocusScope.of(context).unfocus();
+    setState(() => tab = i);
+  }
+
+  Future<void> refresh() async {
+    if (season == null) {
+      await loadCompetitions();
+      return;
+    }
+    if (tab != 1) await loadWeek();
+    if (mounted && tab != 2) await loadPlayers();
+  }
+
+  Widget section(String title, int i) => Row(children: [
+        Expanded(child: Text(title, style: type(19))),
+        TextButton(
+            onPressed: () => navigate(i), child: const Text('View all  →'))
+      ]);
+  List<Widget> scheduleCards() {
+    if (loadingWeek && gameweek == null) return [const Skeleton()];
+    if (weekError != null) return [notice(weekError!, loadWeek)];
+    final week = gameweek;
+    if (week == null)
+      return [notice('No upcoming deadline', loadWeek, 'Refresh')];
+    final fixtures = List<Map>.from(week['fixtures'] ?? []);
+    DateTime kickoff(Map f) =>
+        DateTime.tryParse('${f['kickoff']}') ?? DateTime.utc(9999);
+    fixtures.sort((a, b) => kickoff(a).compareTo(kickoff(b)));
+    String day(Map f) => nepalTime(f['kickoff']).split(' · ').first;
+    return [
+      WeekBanner(week: week, remaining: deadline?.difference(now)),
+      if (tab == 0) section('Upcoming fixtures', 2) else gap,
+      if (fixtures.isEmpty)
+        notice('No fixtures scheduled yet.', loadWeek, 'Refresh'),
+      for (int i = 0;
+          i < (tab == 0 && fixtures.length > 3 ? 3 : fixtures.length);
+          i++) ...[
+        if (i == 0 || day(fixtures[i]) != day(fixtures[i - 1]))
+          Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Text(dateLabel(day(fixtures[i])), style: type(13, muted))),
+        FixtureRow(fixture: fixtures[i])
+      ]
+    ];
+  }
+
+  List<Widget> roster() {
+    final home = tab == 0;
+    final filtered = position != null || search.text.trim().isNotEmpty;
+    final items = home ? preview : players;
+    return [
+      if (home)
+        section('Players', 1)
+      else ...[
+        gap,
+        TextField(
+            controller: search,
+            onChanged: onSearch,
+            maxLength: 100,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+                counterText: '',
+                hintText: 'Search players',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: clearSearch))),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, children: [
+          for (final p in <String?>[null, 'GK', 'DEF', 'MID', 'FWD'])
+            ChoiceChip(
+                showCheckmark: false,
+                backgroundColor: panel,
+                selectedColor: mint,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 5),
+                label: Text(p ?? 'All',
+                    style: type(13, position == p ? night : muted)),
+                selected: position == p,
+                onSelected: (_) {
+                  debounce?.cancel();
+                  setState(() => position = p);
+                  unawaited(loadPlayers());
+                })
+        ]),
+        gap
+      ],
+      for (final item in items) PlayerRow(player: item),
+      if (home && filtered && items.isEmpty)
+        notice('Browse the player list', () => navigate(1), 'Open players')
+      else if (!home || items.isEmpty) ...[
+        if (loadingPlayers)
+          const Skeleton()
+        else if (error != null)
+          notice(error!,
+              () => loadPlayers(append: players.isNotEmpty && page < lastPage))
+        else if (items.isEmpty)
+          filtered
+              ? notice('No players match your search.',
+                  () => clearSearch(resetPosition: true), 'Reset filters')
+              : notice('No players available for this season yet.', loadPlayers,
+                  'Refresh')
+        else if (!home && page < lastPage)
+          OutlinedButton(
+              onPressed: () => loadPlayers(append: true),
+              child: const Text('Load more'))
+      ]
+    ];
+  }
+
+  Future<void> logout() async {
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: const Text('Sign out?'),
+                content: const Text(
+                    'You’ll need to sign in again to browse Nepal Fantasy.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Sign out'))
+                ]));
+    if (ok == true && mounted) widget.onLogout();
+  }
+
+  List<Widget> profile() => [
+        gap,
+        box(Column(children: [
+          const CircleAvatar(
+              radius: 34,
+              backgroundColor: mint,
+              child: Icon(Icons.person_outline, size: 38, color: night)),
+          gap,
+          Text(widget.name ?? 'Signed in with Google', style: type(19)),
+          if (widget.email != null) Text(widget.email!, style: type(14, muted))
+        ])),
+        gap,
+        Text('Competition & season', style: type(14, muted)),
+        gap,
+        Text(choices[season] ?? 'Choose a season on Home', style: type(17)),
+        gap,
+        const Divider(color: line),
+        const AppVersion(),
+        gap,
+        OutlinedButton.icon(
+            onPressed: widget.signingOut ? null : logout,
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+            style: OutlinedButton.styleFrom(
+                foregroundColor: rose, minimumSize: const Size(0, 52)))
+      ];
+  static const labels = ['Home', 'Players', 'Fixtures', 'Profile'];
+  static const icons = [
+    Icons.home_rounded,
+    Icons.groups_rounded,
+    Icons.calendar_month_rounded,
+    Icons.person_rounded
+  ];
+  @override
+  Widget build(BuildContext context) => PopScope(
+      canPop: tab == 0,
+      onPopInvokedWithResult: (popped, result) {
+        if (!popped) navigate(0);
+      },
+      child: Scaffold(
+          bottomNavigationBar: NavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: widget.signingOut ? null : navigate,
+              animationDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              destinations: [
+                for (int i = 0; i < 4; i++)
+                  NavigationDestination(icon: Icon(icons[i]), label: labels[i])
+              ]),
+          body: SafeArea(
+              child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: RefreshIndicator(
+                          onRefresh: refresh,
+                          notificationPredicate: (_) => tab != 3,
+                          child: ListView(
+                              key: PageStorageKey('$tab-$season'),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                              children: [
+                                Row(children: [
+                                  Expanded(
+                                      child: tab == 0
+                                          ? const Brand()
+                                          : Text(labels[tab],
+                                              style:
+                                                  type(26, Colors.white, 800))),
+                                  if (tab != 3)
+                                    IconButton(
+                                        tooltip: 'Open profile',
+                                        onPressed: () => navigate(3),
+                                        icon: const CircleAvatar(
+                                            radius: 17,
+                                            backgroundColor: panel,
+                                            child: Icon(Icons.person_outline,
+                                                color: mint, size: 21)))
+                                ]),
+                                if (widget.signingOut)
+                                  const LinearProgressIndicator(),
+                                if (widget.sessionMessage != null)
+                                  Text(widget.sessionMessage!,
+                                      style: type(14, rose)),
+                                if (tab == 3)
+                                  ...profile()
+                                else if (loading)
+                                  const Skeleton()
+                                else if (competitions == null)
+                                  notice(
+                                      error ?? 'Could not load competitions.',
+                                      loadCompetitions)
+                                else if (choices.isEmpty)
+                                  notice('No competitions are available yet.',
+                                      loadCompetitions, 'Refresh competitions')
+                                else ...[
+                                  const SizedBox(height: 8),
+                                  OutlinedButton(
+                                      key: const Key('season'),
+                                      onPressed: choose,
+                                      style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 48),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14)),
+                                      child: Row(children: [
+                                        const Icon(Icons.emoji_events_outlined,
+                                            size: 20),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                            child: Text(
+                                                choices[season] ??
+                                                    'Choose a competition',
+                                                style: type(14))),
+                                        const Icon(Icons.expand_more,
+                                            color: muted)
+                                      ])),
+                                  if (season == null) ...[
+                                    gap,
+                                    const AspectRatio(
+                                        aspectRatio: 1.45,
+                                        child: CustomPaint(painter: Stadium())),
+                                    notice(
+                                        'Choose a season to see fixtures and players.',
+                                        choose,
+                                        'Choose season')
+                                  ] else ...[
+                                    if (tab != 1) ...[gap, ...scheduleCards()],
+                                    if (tab != 2) ...roster()
+                                  ]
+                                ]
+                              ])))))));
+}
