@@ -200,3 +200,34 @@ Use the ID in `flutter devices` if it changes. The optional switch checks the un
 Choose a season, then tap Team. Tap a position to fetch registered players for that position. Tap a shirt to replace or remove the player or assign a starter as captain or vice-captain. List shows full names. The 4-4-2 view uses the approved 15 slots and shows spend against the pilot budget. Shirts are illustrative. An opponent abbreviation and H/A appear for a matching scheduled club, otherwise the card shows price or injury status. The draft remains in memory per season until logout or app restart. It does not validate or submit a lineup, activate chips or implement transfers. The develop contract explicitly disables squad saving.
 
 The pitch screenshot is populated through all 15 slot pickers using synthetic data. Run the same render test as above. Use the Team tab to verify the mobile picker on the owner's authenticated emulator.
+
+
+## Phase 3 premium redesign — mobile-only
+
+Based on develop at `deaf0b6` (merged UI V2). Retain earlier contributions, local fonts and Google mark. This branch deliberately does not import the stacked Phase 4–5 integration or fixture backend PR. The default signed-in journey has Home, Players, Fixtures and Profile. The existing memory-only Team prototype remains in the repository and isolated test harness; it is not a Phase 3 destination. No squad or transfer requests are added.
+
+### Interface research (25 Dec 2026)
+
+- [Official Fantasy Premier League](https://www.premierleague.com/en/news/4680259/whats-new-in-202627-fantasy-more-ways-to-view-your-squad/): compact navigation and position-focused browsing; adapt only patterns, not branding, assets or visual layout.
+- [UEFA Champions League Fantasy](https://www.uefa.com/uefachampionsleague/news/0290-1bb85d3f4b26-91a2ce134d9a-1000--champions-league-fantasy-football-seven-things-you-might-not/): matchday context and deadline clarity.
+- [FotMob official publisher listing](https://play.google.com/store/apps/details?id=com.mobilefootie.wc2010): score/fixture scanability and competition context, without invented results.
+- [OneFootball official publisher listing](https://play.google.com/store/apps/details?id=de.motain.iliga): mobile-first football browsing and concise club labels.
+- [Team11 Nepal official guide](https://team11nepal.com/how): match-first entry and local relevance; no contest, payment or wagering features adopted.
+
+Use Nepal Fantasy’s own navy/crimson/mint identity, locally licensed Manrope and Devanagari fonts, fictional shirt/crest treatments and original Himalayan stadium drawing. No external platform artwork or proprietary interface reproductions.
+
+### Test and preview
+
+From mobile with Flutter 3.29.3:
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter test test/premium_render_test.dart
+```
+
+The premium render test captures actual Flutter widget output at 390×844 into `build/premium-previews/` using mock HTTP and a test-only synthetic label. CI logs include chunked PNG data for review without changing shared workflow files. The previous standalone renderer and Team regression remain available. Automated tests are not live device/OAuth acceptance.
+
+Phase 3 API remains limited to existing competitions, current-gameweek and player data with existing sign-in/logout. A null current week is not a historical fixture feed: display the honest empty schedule while player browsing remains usable. Independent historical fixtures require separate backend integration and approval. Prices, player status, deadlines and matches are server supplied; there are no fabricated live points, rank, scores, odds or ownership figures.
+
+No database migration, backend edit, credential change, merge, deployment or emulator install is performed. Owner must approve before installing or replacing their existing APK.

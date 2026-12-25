@@ -170,6 +170,7 @@ void main() {
     Future<void> browse(String mode) async {
       await mount(BrowsePage(
           api: sample(mode: mode),
+          showLegacyTeamPreview: true,
           clock: () => now,
           onLogout: () {},
           onExpired: () {}));

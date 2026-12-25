@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'stadium.dart';
 
-const night = Color(0xff060f20),
-    panel = Color(0xff102039),
-    mint = Color(0xff55f3b4),
-    muted = Color(0xffacbed4),
+const night = Color(0xff081426),
+    panel = Color(0xff102440),
+    surface = Color(0xff0d1b31),
+    elevated = Color(0xff172e4b),
+    crimson = Color(0xffdc143c),
+    mint = Color(0xff36e6ae),
+    muted = Color(0xffa9b9ce),
     rose = Color(0xfffb7185),
     line = Color(0xff243750);
 const gap = SizedBox(height: 16);
@@ -28,16 +31,18 @@ final fantasyTheme = ThemeData(
         primary: mint,
         onPrimary: night,
         surface: panel,
+        secondary: crimson,
         error: rose,
         outline: line),
     navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xff0e1e35),
-        indicatorColor: mint,
-        height: 76,
+        backgroundColor: surface,
+        indicatorColor: elevated,
+        elevation: 0,
+        height: 70,
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
             type(13, states.contains(WidgetState.selected) ? mint : muted)),
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? night : muted))),
+            color: states.contains(WidgetState.selected) ? mint : muted))),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
             minimumSize: const Size(0, 50),
@@ -50,7 +55,9 @@ final fantasyTheme = ThemeData(
         filled: true,
         fillColor: panel,
         border: OutlineInputBorder(
-            borderRadius: radius, borderSide: BorderSide.none)),
+            borderRadius: radius, borderSide: BorderSide(color: line)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: radius, borderSide: BorderSide(color: line))),
     bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: night, showDragHandle: true));
 
@@ -64,7 +71,7 @@ class Brand extends StatelessWidget {
             child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                 decoration: BoxDecoration(
-                    color: const Color(0xffdc143c),
+                    color: crimson,
                     borderRadius: BorderRadius.circular(8)),
                 child: Text('NF', style: type(18, Colors.white, 800)))),
         const SizedBox(width: 10),
@@ -109,16 +116,19 @@ class SignInPage extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       const Brand(),
-                                      const SizedBox(height: 52),
-                                      Text('Nepali football.',
-                                          style: type(44, Colors.white, 800)
+                                      const SizedBox(height: 30),
+                                      Text('FOOTBALL FROM THE HIMALAYAS',
+                                          style: type(11, mint, 800).copyWith(letterSpacing: 1.2)),
+                                      const SizedBox(height: 12),
+                                      Text('Every match.',
+                                          style: type(40, Colors.white, 800)
                                               .copyWith(height: 1.06)),
-                                      Text('Your way.',
-                                          style: type(44, mint, 800)
+                                      Text('Closer to home.',
+                                          style: type(40, mint, 800)
                                               .copyWith(height: 1.06))
                                     ])),
                             const AspectRatio(
-                                aspectRatio: 1.13,
+                                aspectRatio: 1.60,
                                 child: CustomPaint(painter: Stadium())),
                             Padding(
                                 padding:
@@ -132,7 +142,7 @@ class SignInPage extends StatelessWidget {
                                           style: type(22)),
                                       const SizedBox(height: 6),
                                       Text(
-                                          'Explore players, fixtures and deadlines.',
+                                          'Discover the players, clubs and fixtures of Nepali football.',
                                           textAlign: TextAlign.center,
                                           style: type(15, muted, 500)),
                                       gap,
