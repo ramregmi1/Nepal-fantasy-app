@@ -324,8 +324,8 @@ class Shirt extends CustomPainter {
 }
 
 class PlayerRow extends StatelessWidget {
-  const PlayerRow({super.key, required this.player, this.compact = false});
-  final bool compact;
+  const PlayerRow({super.key, required this.player, this.compact = false, this.directory = false});
+  final bool compact, directory;
   final Map player;
   @override
   Widget build(BuildContext context) {
@@ -369,6 +369,34 @@ class PlayerRow extends StatelessWidget {
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('Close'))
             ])));
+    if (directory) {
+      final clubId = player['club']['id'];
+      final clubName = '${player['club']['name']}';
+      final kitIndex = clubId is int ? clubId : clubName.codeUnits.fold<int>(0, (a, b) => a + b);
+      const colors = [Color(0xfff9c74f), Color(0xff74d5ff), Color(0xffe7edff), Color(0xffb7a0ff), Color(0xff40dfae), Color(0xfff06368)];
+      final kitColor = colors[kitIndex.abs() % colors.length];
+      return Material(
+        color: surface,
+        child: InkWell(
+          onTap: open,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+            child: Row(children: [
+              CustomPaint(size: const Size.square(40), painter: Shirt(kitColor, pattern: kitIndex.abs() % 3)),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${player['name']}', style: type(16, Colors.white, 800), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 3),
+                Text('$pos · ${player['club']['name']}', style: type(12, muted, 600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (!active) Text(status, style: type(11, const Color(0xfffbbf24), 800)),
+              ])),
+              const SizedBox(width: 8),
+              SizedBox(width: 58, child: Text('${player['price']}', textAlign: TextAlign.end, style: type(16, Colors.white, 800))),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, size: 19, color: muted)
+            ]))));
+    }
     return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(

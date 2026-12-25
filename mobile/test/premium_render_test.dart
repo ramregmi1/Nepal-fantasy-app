@@ -82,7 +82,7 @@ void main() {
         image.dispose();
         // These are mock-only renders. The existing CI workflow cannot be
         // changed in a mobile-only PR; bounded chunks allow visual review.
-        if (Platform.environment['CI'] == 'true') {
+        if (Platform.environment['CI'] == 'true' && ['sign-in', 'sign-up', 'players'].contains(name)) {
           final encoded = base64Encode(png);
           const chunkSize = 2800;
           final count = (encoded.length + chunkSize - 1) ~/ chunkSize;
@@ -104,7 +104,7 @@ void main() {
           email: 'demo@example.invalid',
           onLogout: () {},
           onExpired: () {}));
-      expect(find.text('Team'), findsNothing);
+      expect(find.text('Team'), findsOneWidget);
       if (mode == 'error') return;
       await tap(find.byKey(const Key('season')));
       if (mode == 'normal') await capture('season-picker');
@@ -115,10 +115,15 @@ void main() {
     await t.pump(const Duration(milliseconds: 250));
     await capture('splash');
     await t.pumpWidget(const MaterialApp(home: SizedBox()));
-    await t.runAsync(() => precacheImage(const AssetImage('assets/google.png'),
-        t.element(find.byType(ScaffoldMessenger))));
+    await t.runAsync(() async {
+      for (final asset in ['assets/google.png', 'assets/nepal-login-hero.jpg']) {
+        await precacheImage(AssetImage(asset), t.element(find.byType(ScaffoldMessenger)));
+      }
+    });
     await mount(SignInPage(busy: false, onSignIn: () {}));
     await capture('sign-in');
+    await tap(find.byKey(const ValueKey('auth-mode-toggle')));
+    await capture('sign-up');
     await browse('normal');
     await capture('home');
     await tap(find.text('Players'));

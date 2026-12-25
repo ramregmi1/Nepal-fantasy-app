@@ -36,7 +36,7 @@ class _BuilderState extends State<BuilderPage> {
   Scenario scene = Scenario.ready;
   bool picking = false;
   bool listMode = false;
-  String filter = 'All', query = '';
+  String filter = 'All', query = '', sorting = 'Position';
   final search = TextEditingController();
   late final Timer tick;
   bool get locked => s.locked(widget.now());
@@ -180,168 +180,163 @@ class _BuilderState extends State<BuilderPage> {
   }
 
   Widget header() => Container(
-      color: navy,
-      padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
-      child: Column(children: [
-        Row(children: [
-          const Expanded(child: ui.Brand()),
-          const SizedBox(width: 6),
-          Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(color: ui.crimson.withAlpha(38),
-                  borderRadius: BorderRadius.circular(6)),
-              child: Text('DEMO', style: ui.type(10, Colors.white, 800))),
-          PopupMenuButton<Scenario>(
-              tooltip: 'Demo states',
-              icon: const Icon(Icons.more_vert, color: Colors.white),
-              onSelected: (v) => setState(() => scene = v),
-              itemBuilder: (_) => [
-                    for (final v in Scenario.values)
-                      PopupMenuItem(value: v, child: Text(v.name))
-                  ])
-        ]),
-        Row(children: [
-          Expanded(
-              child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                      isExpanded: true,
-                      value: league,
-                      dropdownColor: navy,
-                      iconEnabledColor: mint,
-                      style: const TextStyle(
-                          fontFamily: 'Manrope',
-                          fontSize: 20,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700),
-                      items: [
-                        for (int i = 0; i < competitions.length; i++)
-                          DropdownMenuItem(
-                              value: i,
-                              child: Text(competitions[i],
-                                  overflow: TextOverflow.ellipsis))
-                      ],
-                      onChanged: (i) => setState(() {
-                            league = i!;
-                            scene = Scenario.ready;
-                            picking = false;
-                            query = '';
-                            search.clear();
-                            filter = 'All';
-                          })))),
-          const SizedBox(width: 12),
-          Text(locked ? 'LOCKED' : countdown,
-              style: TextStyle(
-                  color: locked ? coral : mint, fontWeight: FontWeight.bold))
-        ]),
-        Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-                'GW ${s.initial ? 1 : 2}   /   Deadline ${npt(s.deadline)}',
-                style:
-                    const TextStyle(color: ui.muted, fontSize: 12))),
-        Align(alignment: Alignment.centerLeft,
-            child: Text('SYNTHETIC · NOTHING SAVED',
-                style: ui.type(10, coral, 800))),
-        if (scene == Scenario.ready) ...[
-          const SizedBox(height: 14),
-          Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: ui.surface,
-                  border: Border.all(color: ui.line), borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                metric('Squad', '${s.selected.length}/15'),
-                metric('Credits left', credits(s.balance), s.balance < 0),
-                metric('Free moves', s.initial ? 'Unlimited' : '${s.free}'),
-                metric('Points hit', '${s.deductions + s.cost}', s.cost > 0)
-              ]))
-        ]
-      ]));
-  Widget metric(String label, String value, [bool warn = false]) => Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FittedBox(
-            child: Text(value,
-                style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: warn ? coral : Colors.white))),
-        Text(label,
-            style: const TextStyle(fontSize: 11, color: ui.muted))
-      ]));
+    color: navy,
+    padding: const EdgeInsets.fromLTRB(16, 6, 12, 8),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        const Expanded(child: ui.Brand()),
+        Text('DEMO', style: ui.type(11, coral, 800).copyWith(letterSpacing: 1)),
+        PopupMenuButton<Scenario>(
+          tooltip: 'Demo states',
+          icon: const Icon(Icons.more_vert, color: Colors.white),
+          onSelected: (v) => setState(() => scene = v),
+          itemBuilder: (_) => [for (final v in Scenario.values) PopupMenuItem(value: v, child: Text(v.name))])
+      ]),
+      Row(children: [
+        Expanded(child: DropdownButtonHideUnderline(
+          child: DropdownButton<int>(
+            isExpanded: true, value: league, dropdownColor: navy, iconEnabledColor: mint,
+            style: ui.type(19, Colors.white, 800),
+            items: [for (int i = 0; i < competitions.length; i++)
+              DropdownMenuItem(value: i, child: Text(competitions[i], overflow: TextOverflow.ellipsis))],
+            onChanged: (i) => setState(() {
+              league = i!; scene = Scenario.ready; picking = false;
+              query = ''; search.clear(); filter = 'All'; sorting = 'Position';
+            })))),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          decoration: BoxDecoration(color: locked ? coral.withAlpha(22) : mint.withAlpha(22), borderRadius: BorderRadius.circular(8)),
+          child: Text(locked ? 'LOCKED' : countdown, style: ui.type(12, locked ? coral : mint, 800)))
+      ]),
+      Text('Gameweek ${s.initial ? 1 : 2} · ${npt(s.deadline)}', style: ui.type(12, ui.muted, 600)),
+      const SizedBox(height: 3),
+      Text('SYNTHETIC · NOTHING SAVED', style: ui.type(10, coral, 800).copyWith(letterSpacing: .6)),
+      if (scene == Scenario.ready) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          decoration: BoxDecoration(color: ui.surface, borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: ui.line)),
+          child: Column(children: [
+            Row(children: [
+              Expanded(child: Text('${s.selected.length}/15', style: ui.type(18, Colors.white, 800))),
+              Flexible(flex: 2, child: Text('${credits(200 - s.balance)} / 100 cr',
+                textAlign: TextAlign.end, style: ui.type(18, s.balance < 0 ? coral : mint, 800),
+                overflow: TextOverflow.ellipsis))
+            ]),
+            const SizedBox(height: 5),
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(
+              minHeight: 4, backgroundColor: ui.line,
+              valueColor: AlwaysStoppedAnimation<Color>(s.balance < 0 ? coral : mint),
+              value: ((200 - s.balance) / 200).clamp(0.0, 1.0).toDouble())),
+            const SizedBox(height: 7),
+            Row(children: [
+              Expanded(child: Text('${credits(s.balance)} cr left', style: ui.type(11, ui.muted, 700))),
+              Text(s.initial ? 'Unlimited transfers' : '${s.free} free · ${s.deductions + s.cost} pts hit',
+                  style: ui.type(11, s.cost > 0 ? coral : ui.muted, 700))
+            ])
+          ]))
+      ]
+    ]));
+
   Widget picker() {
     final visible = s.roster
-        .where((p) =>
-            (filter == 'All' || p.role == filter) &&
-            '${p.name} ${teams[p.club]}'
-                .toLowerCase()
-                .contains(query.trim().toLowerCase()))
+        .where((p) => (filter == 'All' || p.role == filter) &&
+          '${p.name} ${teams[p.club]}'.toLowerCase().contains(query.trim().toLowerCase()))
         .toList();
-    return Column(children: [
+    if (sorting == 'Price low') {
+      visible.sort((a, b) => a.units.compareTo(b.units));
+    } else if (sorting == 'Price high') {
+      visible.sort((a, b) => b.units.compareTo(a.units));
+    } else if (sorting == 'Name') {
+      visible.sort((a, b) => a.name.compareTo(b.name));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(
-          controller: search,
-          onChanged: (v) => setState(() => query = v),
-          decoration: InputDecoration(
-              hintText: 'Search player or club',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: ui.panel,
-              suffixIcon: query.isEmpty ? null : IconButton(
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.close),
-                  onPressed: () { search.clear(); setState(() => query = ''); }),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: ui.line)))),
-      Wrap(spacing: 4, children: [
+        controller: search,
+        onChanged: (v) => setState(() => query = v),
+        decoration: InputDecoration(
+          hintText: 'Search player or club',
+          prefixIcon: const Icon(Icons.search),
+          filled: true, fillColor: ui.panel, isDense: true,
+          suffixIcon: query.isEmpty ? null : IconButton(
+            tooltip: 'Clear search', icon: const Icon(Icons.close),
+            onPressed: () { search.clear(); setState(() => query = ''); }),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: ui.line)))),
+      Wrap(spacing: 6, children: [
         for (final r in ['All', ...quota.keys])
-          ChoiceChip(
-              showCheckmark: false,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 3),
-              label: Text(r, style: const TextStyle(fontSize: 12)),
-              selected: filter == r,
-              onSelected: (_) => setState(() => filter = r))
+          ChoiceChip(showCheckmark: false, labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            label: Text(r, style: ui.type(12, filter == r ? navy : ui.muted, 800)),
+            backgroundColor: ui.surface, selectedColor: mint,
+            side: BorderSide(color: filter == r ? mint : ui.line),
+            selected: filter == r, onSelected: (_) => setState(() => filter = r))
+      ]),
+      Row(children: [
+        Expanded(child: Text('${visible.length} players', style: ui.type(16, Colors.white, 800))),
+        PopupMenuButton<String>(
+          tooltip: 'Sort players',
+          initialValue: sorting,
+          onSelected: (v) => setState(() => sorting = v),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'Position', child: Text('Position order')),
+            const PopupMenuItem(value: 'Price low', child: Text('Price: low to high')),
+            const PopupMenuItem(value: 'Price high', child: Text('Price: high to low')),
+            const PopupMenuItem(value: 'Name', child: Text('Name A–Z'))
+          ],
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.sort, size: 18, color: mint),
+              const SizedBox(width: 5), Text(sorting, style: ui.type(12, mint, 700)),
+              const Icon(Icons.expand_more, size: 16, color: mint)
+            ])))
       ]),
       if (visible.isEmpty)
-        const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('No players match your search.')),
-      for (final p in visible)
-        Card(
-            color: ui.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: s.selected.contains(p) ? ui.mint : ui.line)),
-            elevation: 0,
-            margin: const EdgeInsets.only(bottom: 6),
-            child: ListTile(
-                key: ValueKey('pick-${p.name}'),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                leading: Shirt(p),
-                title: Text('${p.name}${p.injured ? ' · Injured' : ''}',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: p.injured ? coral : Colors.white)),
-                subtitle: Text('${p.role} · ${teams[p.club]}',
-                    style: const TextStyle(fontSize: 12)),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(credits(p.units)),
-                  const SizedBox(width: 6),
-                  Icon(
-                      s.selected.contains(p)
-                          ? Icons.check_circle
-                          : Icons.add_circle_outline,
-                      color: s.selected.contains(p) ? mint : ui.muted)
-                ]),
-                onTap: locked
-                    ? null
-                    : () => update(() {
-                          if (!s.selected.contains(p) &&
-                              s.group(p.role).length >= quota[p.role]!) {
-                            note('Remove a ${p.role} first.');
-                            return;
-                          }
-                          s.toggle(p);
-                        })))
+        const Padding(padding: EdgeInsets.all(24), child: Text('No players match your search.'))
+      else
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: ui.surface, borderRadius: BorderRadius.circular(13)),
+          child: Column(children: [
+            Container(color: ui.elevated, padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+              child: Row(children: [
+                Expanded(child: Text('PLAYER', style: ui.type(10, ui.muted, 800))),
+                Text('CREDITS', style: ui.type(10, ui.muted, 800)),
+                const SizedBox(width: 48)
+              ])),
+            for (final p in visible)
+              Material(color: s.selected.contains(p) ? const Color(0xff112e35) : ui.surface,
+                child: InkWell(
+                  key: ValueKey('pick-${p.name}'),
+                  onTap: locked ? null : () => update(() {
+                    if (!s.selected.contains(p) && s.group(p.role).length >= quota[p.role]!) {
+                      note('Remove a ${p.role} first.'); return;
+                    }
+                    s.toggle(p);
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: ui.line))),
+                    child: Row(children: [
+                      Shirt(p, size: 38),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p.name, style: ui.type(16, Colors.white, 800)),
+                        const SizedBox(height: 3),
+                        Text('${p.role} · ${teams[p.club]}',
+                          style: ui.type(12, ui.muted, 600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (p.injured) Text('Injured', style: ui.type(11, coral, 800))
+                      ])),
+                      const SizedBox(width: 8),
+                      Text(credits(p.units), style: ui.type(16, Colors.white, 800)),
+                      const SizedBox(width: 11),
+                      Container(width: 34, height: 34,
+                        decoration: BoxDecoration(shape: BoxShape.circle,
+                          color: s.selected.contains(p) ? mint : ui.elevated),
+                        child: Icon(s.selected.contains(p) ? Icons.check_rounded : Icons.add_rounded,
+                          color: s.selected.contains(p) ? navy : mint, size: 21))
+                    ]))))
+          ]))
     ]);
   }
 
@@ -370,11 +365,12 @@ class _BuilderState extends State<BuilderPage> {
           SegmentedButton<bool>(
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: mint,
+                  selectedBackgroundColor: const Color(0xff12d4bd),
                   selectedForegroundColor: navy,
                   foregroundColor: Colors.white,
                   backgroundColor: ui.surface,
-                  side: const BorderSide(color: ui.line)),
+                  side: const BorderSide(color: ui.line),
+                  textStyle: ui.type(14, Colors.white, 800)),
               segments: const [
                 ButtonSegment(value: false, label: Text('My squad')),
                 ButtonSegment(value: true, label: Text('Players'))
@@ -387,8 +383,7 @@ class _BuilderState extends State<BuilderPage> {
               Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                   decoration: BoxDecoration(
-                      border: Border.all(color: s.group(r).length == quota[r] ? mint : ui.line),
-                      borderRadius: BorderRadius.circular(8), color: ui.surface),
+                      borderRadius: BorderRadius.circular(6), color: s.group(r).length == quota[r] ? const Color(0xff183d38) : ui.surface),
                   child: Text('$r ${s.group(r).length}/${quota[r]}',
                       style: ui.type(11, s.group(r).length == quota[r] ? mint : ui.muted, 800)))
           ]),
@@ -415,11 +410,12 @@ class _BuilderState extends State<BuilderPage> {
             SegmentedButton<bool>(
                 showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor: mint,
+                  selectedBackgroundColor: const Color(0xff12d4bd),
                   selectedForegroundColor: navy,
                   foregroundColor: Colors.white,
                   backgroundColor: ui.surface,
-                  side: const BorderSide(color: ui.line)),
+                  side: const BorderSide(color: ui.line),
+                  textStyle: ui.type(13, Colors.white, 800)),
                 segments: const [
                   ButtonSegment(value: false, icon: Icon(Icons.sports_soccer), label: Text('Pitch')),
                   ButtonSegment(value: true, icon: Icon(Icons.list), label: Text('List'))
@@ -434,9 +430,9 @@ class _BuilderState extends State<BuilderPage> {
                   child: Text(
                       'Injured: ${s.selected.where((p) => p.injured).map((p) => p.name).join(', ')}',
                       style: const TextStyle(color: coral))),
-            const Text(
-                'Tap a player to change roles, swap or reorder substitutes.',
-                style: TextStyle(fontSize: 12))
+            const SizedBox(height: 7),
+            Text('Tap a player to edit · Session draft only', textAlign: TextAlign.center,
+                style: ui.type(12, ui.muted, 600))
           ]
         ]));
   }
@@ -473,6 +469,7 @@ class _BuilderState extends State<BuilderPage> {
                                         filter = 'All';
                                         query = '';
                                         search.clear();
+                                        sorting = 'Position';
                                       });
                                     },
                                     itemBuilder: (_) => [

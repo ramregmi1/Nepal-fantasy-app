@@ -9,6 +9,7 @@ import 'mobile_config.dart';
 
 import 'design.dart';
 import 'stadium.dart';
+import 'team_hub.dart';
 export 'design.dart';
 part 'browse.dart';
 part 'cards.dart';

@@ -58,7 +58,7 @@ void main() {
         image.dispose();
         // These are mock-only renders. The existing CI workflow cannot be
         // changed in a mobile-only PR; bounded chunks allow visual review.
-        if (Platform.environment['CI'] == 'true') {
+        if (Platform.environment['CI'] == 'true' && ['pitch', 'list', 'market'].contains(name)) {
           final encoded = base64Encode(png);
           const chunkSize = 2800;
           final count = (encoded.length + chunkSize - 1) ~/ chunkSize;
