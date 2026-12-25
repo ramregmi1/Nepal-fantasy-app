@@ -88,7 +88,11 @@ class LaunchPage extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
         Brand(),
         gap,
-        CircularProgressIndicator(strokeWidth: 2)
+        SizedBox(width: 220, height: 130, child: CustomPaint(painter: Stadium())),
+        gap,
+        CircularProgressIndicator(strokeWidth: 2),
+        gap,
+        Text('Restoring session…')
       ])));
 }
 
@@ -117,14 +121,11 @@ class SignInPage extends StatelessWidget {
                                     children: [
                                       const Brand(),
                                       const SizedBox(height: 30),
-                                      Text('FOOTBALL FROM THE HIMALAYAS',
-                                          style: type(11, mint, 800).copyWith(letterSpacing: 1.2)),
-                                      const SizedBox(height: 12),
                                       Text('Every match.',
-                                          style: type(40, Colors.white, 800)
+                                          style: type(36, Colors.white, 800)
                                               .copyWith(height: 1.06)),
                                       Text('Closer to home.',
-                                          style: type(40, mint, 800)
+                                          style: type(36, mint, 800)
                                               .copyWith(height: 1.06))
                                     ])),
                             const AspectRatio(

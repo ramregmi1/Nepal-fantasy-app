@@ -397,7 +397,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                     child: Text(dateLabel(day(fixtures[i])),
                         style: type(14, muted)))
               ])),
-        FixtureRow(fixture: fixtures[i], compact: compact)
+        FixtureRow(fixture: fixtures[i], compact: compact || tab == 0)
       ]
     ];
   }
@@ -538,6 +538,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
         gap,
         const Divider(color: line),
         const AppVersion(),
+        const SizedBox(height: 6),
+        Text('Free to play · No payments or wagering', style: type(13, muted, 500)),
         gap,
         OutlinedButton.icon(
             onPressed: widget.signingOut ? null : logout,
@@ -628,8 +630,6 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                   const SizedBox(height: 12),
                                   if (tab == 0) ...[
                                     Text('Match centre', style: type(28, Colors.white, 800)),
-                                    const SizedBox(height: 4),
-                                    Text('Browse your competition in Nepal time.', style: type(13, muted, 500)),
                                     const SizedBox(height: 12),
                                   ],
                                   OutlinedButton(

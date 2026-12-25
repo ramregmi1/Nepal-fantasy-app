@@ -366,7 +366,7 @@ class PlayerRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
             color: surface,
-            shape: RoundedRectangleBorder(borderRadius: radius, side: const BorderSide(color: line)),
+            shape: const RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
             child: InkWell(
                 borderRadius: radius,
                 onTap: open,
@@ -399,7 +399,7 @@ class PlayerRow extends StatelessWidget {
                       const SizedBox(width: 4),
                       Column(children: [
                         Text('${player['price']}', style: type(18, mint, 800)),
-                        Text('Credits', style: type(11, muted))
+                        Text('Price', style: type(11, muted))
                       ]),
                       const Icon(Icons.chevron_right, size: 18, color: muted)
                     ])))));

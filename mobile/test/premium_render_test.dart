@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +33,7 @@ void main() {
       }
     });
 
-    Future<void> mount(Widget page) async {
+    Future<void> mount(Widget page, {bool settle = true}) async {
       await t.pumpWidget(RepaintBoundary(
           key: boundary,
           child: MaterialApp(
@@ -52,7 +53,11 @@ void main() {
                     Expanded(child: child!)
                   ]),
               home: page)));
-      await t.pumpAndSettle();
+      if (settle) {
+        await t.pumpAndSettle();
+      } else {
+        await t.pump();
+      }
     }
 
     Future<void> tap(Finder f) async {
@@ -105,6 +110,11 @@ void main() {
       await tap(find.text('Nepal Super League · 2026/27'));
     }
 
+    await mount(const LaunchPage(), settle: false);
+    await capture('splash');
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.runAsync(() => precacheImage(const AssetImage('assets/google.png'),
+        t.element(find.byType(ScaffoldMessenger))));
     await mount(SignInPage(busy: false, onSignIn: () {}));
     await capture('sign-in');
     await browse('normal');
@@ -121,6 +131,16 @@ void main() {
     await browse('expired');
     expect(find.text('No upcoming deadline'), findsOneWidget);
     await capture('no-deadline');
+    await browse('empty');
+    await tap(find.text('Players'));
+    await capture('empty-players');
+    final slowApi = sample(mode: 'loading');
+    addTearDown(slowApi.close);
+    await mount(BrowsePage(api: slowApi, clock: () => now,
+        onLogout: () {}, onExpired: () {}), settle: false);
+    await capture('loading');
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
     await browse('error');
     await t.pump(const Duration(milliseconds: 500));
     await t.pumpAndSettle();
