@@ -361,10 +361,12 @@ class _BrowsePageState extends State<BrowsePage> {
           child: Text('${c['name']} · ${s['name']}', overflow: TextOverflow.ellipsis)));
       }
     }
-    if (choices.isEmpty) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('No competitions are available yet.'),
-      TextButton(onPressed: loadCompetitions, child: const Text('Refresh competitions')),
-    ]);
+    if (choices.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('No competitions are available yet.'),
+        TextButton(onPressed: loadCompetitions, child: const Text('Refresh competitions')),
+      ]);
+    }
     return DropdownButtonFormField<int>(
       value: season, isExpanded: true,
       decoration: const InputDecoration(labelText: 'Competition and season'),
