@@ -1,0 +1,27 @@
+name: Mobile visual preview
+on:
+  push:
+    branches: [feature/mobile-fantasy-experience]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+      - run: flutter pub get
+      - name: Render fictional screenshots
+        run: flutter test test/visual_preview_test.dart --dart-define=NF_UI_PREVIEW=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nepal-fantasy-ui-preview
+          path: mobile/build/ui-preview/*.png
+          if-no-files-found: error
