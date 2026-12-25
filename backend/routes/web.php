@@ -52,9 +52,21 @@ Route::post('/logout', function (Request $request) {
     return redirect('/');
 })->middleware('auth');
 use App\Http\Controllers\FootballController;
+use App\Http\Controllers\MatchEventController;
 
 Route::middleware(['auth', 'can:staff'])->prefix('admin')->group(function () {
     Route::get('/', [FootballController::class, 'index']);
+    Route::prefix('fixtures/{fixture}/events')->where(['fixture' => '[0-9]+'])->group(function () {
+        Route::middleware('can:enter-events')->group(function () {
+            Route::get('entry', [MatchEventController::class, 'entry']);
+            Route::post('entry', [MatchEventController::class, 'submit']);
+        });
+        Route::middleware('can:verify-events')->group(function () {
+            Route::get('review', [MatchEventController::class, 'review']);
+            Route::post('conflicts/{conflict}', [MatchEventController::class, 'resolve'])->whereNumber('conflict');
+            Route::post('finalize', [MatchEventController::class, 'finalize']);
+        });
+    });
     Route::middleware('can:manage-football')->group(function () {
         Route::post('roster', [FootballController::class, 'roster']);
         Route::post('{table}/{id?}', [FootballController::class, 'save'])->whereIn('table', FootballController::TABLES)->whereNumber('id');
