@@ -4,28 +4,107 @@ Widget box(Widget child) => Container(
     padding: const EdgeInsets.all(16),
     decoration: const BoxDecoration(color: panel, borderRadius: radius),
     child: child);
+
+class Recovery extends StatelessWidget {
+  const Recovery({super.key, required this.message, required this.retry});
+  final String message;
+  final VoidCallback retry;
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        gap,
+        ClipRRect(
+            borderRadius: radius,
+            child: AspectRatio(
+                aspectRatio: 1.52,
+                child: Stack(fit: StackFit.expand, children: [
+                  const CustomPaint(painter: Stadium()),
+                  Align(
+                      alignment: const Alignment(0, .86),
+                      child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                              color: night,
+                              borderRadius: BorderRadius.circular(36)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.cloud_off_outlined,
+                                color: rose, size: 19),
+                            const SizedBox(width: 8),
+                            Flexible(
+                                child: Text('Connection interrupted',
+                                    style: type(13)))
+                          ])))
+                ]))),
+        const SizedBox(height: 28),
+        Text('Couldn’t load competitions',
+            textAlign: TextAlign.center, style: type(24, Colors.white, 800)),
+        gap,
+        Semantics(
+            liveRegion: true,
+            child: Text(message,
+                style: type(16, muted, 550), textAlign: TextAlign.center)),
+        const SizedBox(height: 26),
+        FilledButton.icon(
+            onPressed: retry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry')),
+        gap,
+        Text(
+            'You’re still signed in. Your season list will appear when the server responds.',
+            style: type(14, muted, 550),
+            textAlign: TextAlign.center)
+      ]);
+}
+
 Widget notice(String message, VoidCallback action, [String label = 'Retry']) =>
-    box(Column(children: [
-      Icon(label == 'Retry' ? Icons.cloud_off : Icons.info_outline,
-          color: muted),
-      gap,
-      Text(message, textAlign: TextAlign.center),
-      TextButton(onPressed: action, child: Text(label))
-    ]));
+    Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: box(Column(children: [
+          Icon(
+              label == 'Retry' ? Icons.cloud_off : Icons.sports_soccer_outlined,
+              color: label == 'Retry' ? rose : mint,
+              size: 30),
+          const SizedBox(height: 10),
+          Text(message, style: type(16), textAlign: TextAlign.center),
+          gap,
+          FilledButton(onPressed: action, child: Text(label))
+        ])));
 
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key});
   @override
-  Widget build(BuildContext context) => Semantics(
-      label: 'Loading',
-      child: Column(children: [
-        for (int i = 0; i < 3; i++)
-          Container(
-              height: i == 0 ? 120 : 68,
-              margin: const EdgeInsets.only(top: 12),
-              decoration:
-                  const BoxDecoration(color: panel, borderRadius: radius))
-      ]));
+  Widget build(BuildContext context) {
+    Widget bar(double w, double h) => Container(
+        width: w,
+        height: h,
+        decoration: const BoxDecoration(color: line, borderRadius: radius));
+    return Semantics(
+        label: 'Loading',
+        child: Column(children: [
+          gap,
+          box(Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [bar(135, 14), gap, bar(190, 30), gap, bar(105, 12)])),
+          gap,
+          for (int i = 0; i < 4; i++)
+            Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: box(Row(children: [
+                  bar(42, 46),
+                  const SizedBox(width: 14),
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        bar(152, 16),
+                        const SizedBox(height: 8),
+                        bar(98, 12)
+                      ])),
+                  bar(44, 18)
+                ])))
+        ]));
+  }
 }
 
 class AppVersion extends StatefulWidget {
@@ -89,16 +168,23 @@ class WeekBanner extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                        colors: [night, Color(0xe1102440), Color(0x15102440)],
-                        stops: [0, .39, 1])),
+                        colors: [night, Color(0xd0051834), Color(0x03102440)],
+                        stops: [0, .45, 1])),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(children: [
+                        const Icon(Icons.timer_outlined, color: mint, size: 16),
+                        const SizedBox(width: 6),
+                        Flexible(
+                            child: Text('GAMEWEEK DEADLINE',
+                                style: type(11, mint, 800)
+                                    .copyWith(letterSpacing: 1.5)))
+                      ]),
+                      const SizedBox(height: 8),
                       Text('${week['name']}',
                           style: type(25, Colors.white, 800)),
                       const SizedBox(height: 12),
-                      Text('DEADLINE',
-                          style: type(11, muted).copyWith(letterSpacing: 1.6)),
                       if (d != null)
                         Text(
                             d.inSeconds <= 0
@@ -106,7 +192,7 @@ class WeekBanner extends StatelessWidget {
                                 : d.inMinutes == 0
                                     ? '< 1 min'
                                     : '${d.inDays}d  ${d.inHours % 24}h  ${d.inMinutes % 60}m',
-                            style: type(23, mint, 800)),
+                            style: type(26, mint, 800)),
                       const SizedBox(height: 4),
                       Text(
                           nepalTime(week['deadline_nepal'] ?? week['deadline']),
@@ -116,7 +202,8 @@ class WeekBanner extends StatelessWidget {
 }
 
 class FixtureRow extends StatelessWidget {
-  const FixtureRow({super.key, required this.fixture});
+  const FixtureRow({super.key, required this.fixture, this.compact = false});
+  final bool compact;
   final Map fixture;
   Widget team(String side) {
     final name = '${fixture[side]['name']}';
@@ -137,11 +224,13 @@ class FixtureRow extends StatelessWidget {
     ][name.codeUnits.fold(0, (a, b) => a + b) % 5];
     return Expanded(
         child: Column(children: [
-      Stack(alignment: Alignment.center, children: [
-        Icon(Icons.shield, color: color, size: 32),
-        Text(letters, style: type(10, night, 800))
-      ]),
-      Text(name, textAlign: TextAlign.center, style: type(12))
+      if (!compact)
+        Stack(alignment: Alignment.center, children: [
+          Icon(Icons.shield, color: color, size: 43),
+          const Icon(Icons.shield, color: night, size: 35),
+          Text(letters, style: type(12, color, 800))
+        ]),
+      Text(name, textAlign: TextAlign.center, style: type(13))
     ]));
   }
 
@@ -155,14 +244,20 @@ class FixtureRow extends StatelessWidget {
         Flexible(
             flex: 1,
             child: Center(
-                child: Text(nepalTime(fixture['kickoff']).split(' · ').last,
-                    style: type(14, mint), textAlign: TextAlign.center))),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('KICKOFF',
+                  style: type(10, muted, 800).copyWith(letterSpacing: 1.3)),
+              const SizedBox(height: 5),
+              Text(nepalTime(fixture['kickoff']).split(' · ').last,
+                  style: type(16, mint), textAlign: TextAlign.center)
+            ]))),
         team('away')
       ]));
 }
 
 class Shirt extends CustomPainter {
-  const Shirt(this.color);
+  const Shirt(this.color, {this.pattern = 0});
+  final int pattern;
   final Color color;
   @override
   void paint(Canvas canvas, Size size) {
@@ -183,23 +278,42 @@ class Shirt extends CustomPainter {
       ..close();
     canvas.drawPath(path, Paint()..color = color);
     canvas.clipPath(path);
+    if (pattern == 1) {
+      for (int x = 11; x < 31; x += 7) {
+        canvas.drawRect(Rect.fromLTWH(x.toDouble(), 2, 3, 36),
+            Paint()..color = Colors.white70);
+      }
+    } else if (pattern == 2) {
+      canvas.drawRect(
+          const Rect.fromLTWH(0, 15, 40, 5), Paint()..color = Colors.black38);
+    } else {
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 39)
+            ..lineTo(34, 4)
+            ..lineTo(39, 10)
+            ..lineTo(8, 42)
+            ..close(),
+          Paint()..color = Colors.black26);
+    }
     canvas.drawPath(
-        Path()
-          ..moveTo(0, 39)
-          ..lineTo(34, 4)
-          ..lineTo(39, 10)
-          ..lineTo(8, 42)
-          ..close(),
-        Paint()..color = Colors.black26);
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..color = Colors.black26);
+    canvas.drawCircle(const Offset(20, 2), 6, Paint()..color = night);
     canvas.drawCircle(const Offset(25, 13), 2, Paint()..color = night);
   }
 
   @override
-  bool shouldRepaint(Shirt oldDelegate) => color != oldDelegate.color;
+  bool shouldRepaint(Shirt oldDelegate) =>
+      color != oldDelegate.color || pattern != oldDelegate.pattern;
 }
 
 class PlayerRow extends StatelessWidget {
-  const PlayerRow({super.key, required this.player});
+  const PlayerRow({super.key, required this.player, this.compact = false});
+  final bool compact;
   final Map player;
   @override
   Widget build(BuildContext context) {
@@ -221,7 +335,11 @@ class PlayerRow extends StatelessWidget {
         builder: (ctx) => SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 42),
             child: Column(children: [
-              kit(76),
+              Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle, color: color.withAlpha(32)),
+                  child: kit(84)),
               gap,
               Text('${player['name']}', style: type(24)),
               Text('${player['club']['name']}', style: type(16, muted)),
@@ -248,23 +366,34 @@ class PlayerRow extends StatelessWidget {
                 borderRadius: radius,
                 onTap: open,
                 child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 12),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: 12, vertical: compact ? 6 : 12),
                     child: Row(children: [
-                      kit(36),
+                      if (!compact)
+                        Container(
+                            decoration: BoxDecoration(
+                                borderRadius: radius,
+                                color: color.withAlpha(24)),
+                            padding: const EdgeInsets.all(7),
+                            child: kit(40)),
                       const SizedBox(width: 12),
                       Expanded(
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                             Text('${player['name']}', style: type(16)),
-                            Text('$pos · ${player['club']['name']}',
-                                style: type(12, muted, 500)),
-                            Text(status, style: type(11, active ? mint : rose))
+                            Text('${player['club']['name']}',
+                                style: type(13, muted, 550)),
+                            const SizedBox(height: 5),
+                            Wrap(spacing: 6, children: [
+                              Text('$pos', style: type(12, color, 800)),
+                              Text('•  $status',
+                                  style: type(12, active ? mint : rose))
+                            ])
                           ])),
                       const SizedBox(width: 4),
                       Column(children: [
-                        Text('${player['price']}', style: type(16)),
+                        Text('${player['price']}', style: type(18, mint, 800)),
                         Text('Price', style: type(11, muted))
                       ]),
                       const Icon(Icons.chevron_right, size: 18, color: muted)

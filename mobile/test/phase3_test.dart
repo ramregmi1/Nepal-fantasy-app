@@ -168,7 +168,9 @@ void main() {
             },
           });
         }
-        if (pages.length == 2) return http.Response('', 503);
+        if (pages.length == 2 || pages.length == 3) {
+          return http.Response('', 503);
+        }
         return jsonResponse({
           'data': [
             {
@@ -203,13 +205,17 @@ void main() {
         'Load more',
         'Retry',
       ]) {
+        if (label == 'Retry') {
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+        }
         if (label == 'Players') {
           expect(find.textContaining('00:45 NPT'), findsOneWidget);
         }
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
-      expect(pages, ['1', '2', '2']);
+      expect(pages, ['1', '2', '2', '2']);
       expect(find.text('Test 1'), findsOneWidget);
       expect(find.text('Test 2'), findsOneWidget);
       expect(find.textContaining('नेपाल'), findsNWidgets(2));

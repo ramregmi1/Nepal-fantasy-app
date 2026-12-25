@@ -5,6 +5,7 @@ param(
     [string]$Mode = 'Check',
     [ValidatePattern('^emulator-[0-9]+$')]
     [string]$EmulatorId,
+    [switch]$ReversePort,
     [string]$SdkRoot = $env:ANDROID_HOME
 )
 Set-StrictMode -Version Latest
@@ -80,6 +81,10 @@ try {
     if ($id -cnotmatch '^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$') {
         throw 'Set GOOGLE_SERVER_CLIENT_ID to the Mobile Server Web client ID in this terminal.'
     }
+    if ($ReversePort) {
+        if ($Mode -eq 'Build') { throw 'Use -ReversePort with Run or Check on a connected emulator.' }
+        $api = 'http://127.0.0.1:8000/api/v1'
+    }
     $defines = @("--dart-define=API_BASE_URL=$api","--dart-define=GOOGLE_SERVER_CLIENT_ID=$id")
     if ($Mode -eq 'Build') {
         Invoke-FlutterStep (@('build','apk','--debug','--no-pub') + $defines)
@@ -100,6 +105,9 @@ try {
     $play = & $adb -s $EmulatorId shell pm path com.google.android.gms
     if ($LASTEXITCODE -ne 0 -or "$play" -notmatch 'package:') { throw 'Use an AVD with Google Play services.' }
     Test-HostApi
+    if ($ReversePort) {
+        Enable-EmulatorReverse -adb $adb -EmulatorId $EmulatorId
+    }
     Write-Host "Emulator online. Host returned JSON 401 as expected. App target $api. Live OAuth is unverified."
     if ($Mode -eq 'Run') {
         Invoke-FlutterStep (@('run','--debug','--no-pub','-d',$EmulatorId) + $defines)
