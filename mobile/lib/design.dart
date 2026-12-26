@@ -137,6 +137,15 @@ class _SignInPageState extends State<SignInPage> {
   static const ink = Color(0xff09273a), green = Color(0xff087a60), soft = Color(0xff526575);
 
   @override
+  void didUpdateWidget(SignInPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.message != null && widget.message != oldWidget.message) {
+      hide = true;
+      hideConfirmation = true;
+    }
+  }
+
+  @override
   void dispose() {
     for (final c in [email, name, password, confirmation, code]) { c.dispose(); }
     scroll.dispose();
@@ -233,9 +242,9 @@ class _SignInPageState extends State<SignInPage> {
   Widget build(BuildContext context) {
     final title = creating ? 'Create your account' : verifying ? 'Verify your email' :
         forgot ? 'Forgot password?' : resetting ? 'Reset your password' : 'Welcome back';
-    final subtitle = creating ? 'Join Nepal Fantasy and build your first squad.' :
+    final subtitle = creating ? 'Join Nepal Fantasy and explore available leagues.' :
       verifying || resetting ? 'Enter the 8-digit code for ${email.text.trim()}. Codes expire after 10 minutes.' :
-      forgot ? 'Request a secure code to reset your password.' : 'Sign in and get back to your fantasy team.';
+      forgot ? 'Request a secure code to reset your password.' : 'Choose your league and continue your fantasy season.';
     return Scaffold(backgroundColor: night, body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
       final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
       final heroHeight = keyboardOpen ? 58.0 : (viewport.maxHeight * (creating ? .19 : .24)).clamp(130.0, 225.0).toDouble();
@@ -252,7 +261,7 @@ class _SignInPageState extends State<SignInPage> {
                 begin: Alignment.centerLeft, end: Alignment.centerRight,
                 colors: [Color(0xee081426), Color(0x64081426), Color(0x08081426)]))),
               const Positioned(top: 14, left: 20, right: 20, child: Brand()),
-              if (!keyboardOpen) Positioned(left: 20, bottom: 19, right: 110, child: Text('Your football.\nYour team.',
+              if (!keyboardOpen) Positioned(left: 20, bottom: 19, right: 110, child: Text('Your leagues.\nYour game.',
                 style: type(viewport.maxWidth < 370 ? 23 : 27, Colors.white, 800).copyWith(height: 1.06))),
             ])),
             Container(
