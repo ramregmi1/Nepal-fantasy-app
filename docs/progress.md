@@ -152,3 +152,13 @@ Owner approved the rendered design. Added fresh-worktree preparation, isolated C
 
 ### Authentication usability follow-up
 Owner reported difficulties across signup, login, verification, Google and layout during emulator acceptance. Corrected wrong host-port diagnostic, cleared stale errors on form switches, improved password confirmation visibility, keyboard actions/compact hero, code entry and recipient instructions. Optional debug-only loopback AUTH_LOCAL_LOG_MAIL=true makes log-only mail explicit. Live root causes not established; regression checks pending CI, no device update or database changes.
+
+### Local mobile authentication diagnostics
+Added `mobile/check-local-auth.ps1` to identify missing email auth routes without
+credentials or database changes. The existing port 8000 instance cannot be
+assumed to contain the isolated email module. Live sign-in and populated device
+browsing remain pending owner workstation evidence.
+PowerShell syntax parsed successfully in PowerShell 7 and a controlled loopback API
+returned the expected 401/422 route diagnostics. Flutter 3.29.3 analysis with
+`--no-fatal-infos` completed with 13 pre-existing info lints; 18 focused auth
+and readiness widget tests passed. No owner Windows backend or live login tested.

@@ -123,3 +123,19 @@ Use docs/AUTH-LOCAL-ACCEPTANCE.md from feature/auth-isolated-acceptance. New wor
 
 ## Auth usability follow-up
 Separate draft feature/auth-mobile-usability-fixes. For the isolated acceptance backend only, build with --dart-define=AUTH_LOCAL_LOG_MAIL=true along with API_BASE_URL and GOOGLE_SERVER_CLIENT_ID. On loopback debug builds this explains that verification codes are in the private Laravel mail log, not a real inbox. Production flow and server endpoints unchanged; collect exact device failures, do not share codes/passwords/tokens. Verify tests/renders before updating the emulator.
+
+## Local mobile authentication diagnostics
+
+Branch `feature/mobile-local-auth-diagnostics` adds a read-only PowerShell 5.1
+probe in `mobile/check-local-auth.ps1`. It distinguishes the older port 8000
+football API from the isolated port 8002 email backend by checking the protected
+competitions response and empty login validation. No user credentials are sent.
+Live Windows backend, email delivery, Google OAuth and emulator acceptance remain
+unverified here. Next: run the probe on the owner's machine, start the isolated
+backend if needed, then perform the acceptance checklist in
+`docs/AUTH-LOCAL-ACCEPTANCE.md`.
+
+Verification for this branch: PowerShell parser and controlled loopback 401/422
+probe passed; Flutter 3.29.3 `analyze --no-pub --no-fatal-infos` completed with
+13 existing info lints; 18 focused widget tests passed. No live backend or
+emulator access was available in this workspace.
