@@ -11,6 +11,634 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /auth/register:
+    post:
+      security: []
+      summary: Request an email registration code (generic response)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name: {type: string, maxLength: 100}
+                email: {type: string, format: email}
+                password: {type: string, format: password, minLength: 12, maxLength: 72}
+                password_confirmation: {type: string, format: password}
+      responses:
+        '202': {description: "Opaque challenge_id and generic message; email delivered only if eligible"}
+        '422': {description: Invalid form}
+        '429': {description: Rate limited}
+  /auth/verify-email:
+    post:
+      security: []
+      summary: Verify email and create password account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, code]
+              properties:
+                challenge_id: {type: string, format: uuid}
+                code: {type: string, pattern: '^[0-9]{8}  /auth/google:
+    post:
+      operationId: googleLogin
+      summary: Verify Google ID token and issue a per-installation mobile token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token, installation_id]
+              properties:
+                id_token: {type: string, maxLength: 10000, description: Google-signed ID token, not an access token}
+                installation_id: {type: string, format: uuid}
+                login_attempt: {type: integer, minimum: 1, maximum: 2147483647, description: Monotonically increasing per installation; required with login_nonce for retry-safe clients}
+                login_nonce: {type: string, format: uuid, description: Random per-attempt UUID; repeat both attempt and nonce on retry}
+      responses:
+        '200':
+          description: Mobile session (30 days); newer attempt replaces only the token for this installation; exact retry replays the active token without rotation. Stale attempts or legacy requests after upgrade are rejected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token_type, access_token, expires_at, user]
+                properties:
+                  token_type: {type: string, enum: [Bearer]}
+                  access_token: {type: string}
+                  expires_at: {type: string, format: date-time}
+                  user:
+                    type: object
+                    required: [id, name, email]
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      email: {type: string, format: email}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: Email conflict, stale or conflicting login attempt, expired replay or concurrent update}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Mobile OAuth not configured or Google keys unavailable}
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke only the current Sanctum token
+      responses:
+        '204': {description: Revoked; empty response}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /competitions:
+    get:
+      operationId: listCompetitions
+      summary: Browse competitions and available seasons
+      responses:
+        '200':
+          description: Competition list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, seasons]
+                      properties:
+                        id: {type: integer}
+                        name: {type: string}
+                        seasons:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, competition_id, name]
+                            properties:
+                              id: {type: integer}
+                              competition_id: {type: integer}
+                              name: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /gameweeks/current:
+    get:
+      operationId: currentGameweek
+      summary: Nearest future deadline in the selected season (null when none)
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+      responses:
+        '200':
+          description: Upcoming gameweek and fixtures, or data null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: {type: integer}
+                      season_id: {type: integer}
+                      name: {type: string}
+                      deadline: {type: string, format: date-time, example: '2027-01-01T12:15:00+00:00'}
+                      deadline_nepal: {type: string, format: date-time, example: '2027-01-01T18:00:00+05:45'}
+                      fixtures:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: integer}
+                            kickoff: {type: string, format: date-time}
+                            home: {$ref: '#/components/schemas/Club'}
+                            away: {$ref: '#/components/schemas/Club'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /players:
+    get:
+      operationId: listPlayers
+      summary: Search and paginate players scoped to one season
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: position
+          in: query
+          schema: {type: string, enum: [GK, DEF, MID, FWD]}
+        - name: club_id
+          in: query
+          schema: {type: integer}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+        - name: per_page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Player page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Player'
+                  meta:
+                    type: object
+                    required: [current_page, last_page, per_page, total]
+                    properties:
+                      current_page: {type: integer}
+                      last_page: {type: integer}
+                      per_page: {type: integer}
+                      total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /squad:
+    put:
+      operationId: validateSquad
+      summary: Validate approved pilot selection; saving disabled
+      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 until Phase 4 persistence is enabled. No squad is saved. Deadline and transfer checks are deferred to transactional persistence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [season_id, gameweek_id, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id]
+              properties:
+                season_id: {type: integer}
+                gameweek_id: {type: integer}
+                player_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 15
+                  maxItems: 15
+                  items: {type: integer, minimum: 1}
+                starter_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 11
+                  maxItems: 11
+                  items: {type: integer, minimum: 1}
+                reserve_keeper_id: {type: integer, minimum: 1}
+                outfield_bench_ids:
+                  type: array
+                  description: Ordered outfield bench priority
+                  uniqueItems: true
+                  minItems: 3
+                  maxItems: 3
+                  items: {type: integer, minimum: 1}
+                captain_id: {type: integer, minimum: 1}
+                vice_captain_id: {type: integer, minimum: 1}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Valid selection; squad persistence disabled pending Phase 4}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  parameters:
+    Season:
+      name: season_id
+      in: query
+      required: true
+      schema: {type: integer}
+  schemas:
+    Club:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+    Player:
+      type: object
+      required: [id, name, position, price, status, club, form]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        position: {type: string, enum: [GK, DEF, MID, FWD]}
+        price: {type: string, example: '4.50'}
+        status: {type: string, enum: [active, injured]}
+        club: {$ref: '#/components/schemas/Club'}
+        form:
+          type: number
+          nullable: true
+          description: Always null until approved scoring data exists
+  responses:
+    Unauthorized:
+      description: Missing, expired, revoked or invalid credential
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+    Validation:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {type: string}
+          example:
+            message: The given data was invalid.
+            errors:
+              season_id: [The selected season id is invalid.]
+    Throttled:
+      description: Rate limit exceeded; retry later
+}
+      responses:
+        '200': {description: Verified; sign in separately}
+        '422': {description: Invalid or expired challenge}
+        '429': {description: Rate limited}
+  /auth/login:
+    post:
+      security: []
+      summary: Sign in a verified password account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, installation_id, login_attempt, login_nonce]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string, format: password}
+                installation_id: {type: string, format: uuid}
+                login_attempt: {type: integer, minimum: 1}
+                login_nonce: {type: string, format: uuid}
+      responses:
+        '200': {description: Mobile bearer token with expiry and user profile}
+        '401': {description: Invalid credentials}
+        '409': {description: Stale sign-in attempt}
+        '429': {description: Rate limited}
+  /auth/forgot-password:
+    post:
+      security: []
+      summary: Request password reset code (generic response)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '202': {description: Opaque challenge_id and generic message}
+        '429': {description: Rate limited}
+  /auth/reset-password:
+    post:
+      security: []
+      summary: Consume reset code and revoke existing sessions and tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge_id, code, password, password_confirmation]
+              properties:
+                challenge_id: {type: string, format: uuid}
+                code: {type: string, pattern: '^[0-9]{8}  /auth/google:
+    post:
+      operationId: googleLogin
+      summary: Verify Google ID token and issue a per-installation mobile token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_token, installation_id]
+              properties:
+                id_token: {type: string, maxLength: 10000, description: Google-signed ID token, not an access token}
+                installation_id: {type: string, format: uuid}
+                login_attempt: {type: integer, minimum: 1, maximum: 2147483647, description: Monotonically increasing per installation; required with login_nonce for retry-safe clients}
+                login_nonce: {type: string, format: uuid, description: Random per-attempt UUID; repeat both attempt and nonce on retry}
+      responses:
+        '200':
+          description: Mobile session (30 days); newer attempt replaces only the token for this installation; exact retry replays the active token without rotation. Stale attempts or legacy requests after upgrade are rejected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token_type, access_token, expires_at, user]
+                properties:
+                  token_type: {type: string, enum: [Bearer]}
+                  access_token: {type: string}
+                  expires_at: {type: string, format: date-time}
+                  user:
+                    type: object
+                    required: [id, name, email]
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      email: {type: string, format: email}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: Email conflict, stale or conflicting login attempt, expired replay or concurrent update}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Mobile OAuth not configured or Google keys unavailable}
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke only the current Sanctum token
+      responses:
+        '204': {description: Revoked; empty response}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /competitions:
+    get:
+      operationId: listCompetitions
+      summary: Browse competitions and available seasons
+      responses:
+        '200':
+          description: Competition list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, seasons]
+                      properties:
+                        id: {type: integer}
+                        name: {type: string}
+                        seasons:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, competition_id, name]
+                            properties:
+                              id: {type: integer}
+                              competition_id: {type: integer}
+                              name: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /gameweeks/current:
+    get:
+      operationId: currentGameweek
+      summary: Nearest future deadline in the selected season (null when none)
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+      responses:
+        '200':
+          description: Upcoming gameweek and fixtures, or data null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    properties:
+                      id: {type: integer}
+                      season_id: {type: integer}
+                      name: {type: string}
+                      deadline: {type: string, format: date-time, example: '2027-01-01T12:15:00+00:00'}
+                      deadline_nepal: {type: string, format: date-time, example: '2027-01-01T18:00:00+05:45'}
+                      fixtures:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: integer}
+                            kickoff: {type: string, format: date-time}
+                            home: {$ref: '#/components/schemas/Club'}
+                            away: {$ref: '#/components/schemas/Club'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /players:
+    get:
+      operationId: listPlayers
+      summary: Search and paginate players scoped to one season
+      parameters:
+        - {$ref: '#/components/parameters/Season'}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: position
+          in: query
+          schema: {type: string, enum: [GK, DEF, MID, FWD]}
+        - name: club_id
+          in: query
+          schema: {type: integer}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+        - name: per_page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Player page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Player'
+                  meta:
+                    type: object
+                    required: [current_page, last_page, per_page, total]
+                    properties:
+                      current_page: {type: integer}
+                      last_page: {type: integer}
+                      per_page: {type: integer}
+                      total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /squad:
+    put:
+      operationId: validateSquad
+      summary: Validate approved pilot selection; saving disabled
+      description: Validates season and gameweek references, registered roster data and approved selection rules. Invalid submissions return 422; legal submissions return 503 until Phase 4 persistence is enabled. No squad is saved. Deadline and transfer checks are deferred to transactional persistence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [season_id, gameweek_id, player_ids, starter_ids, reserve_keeper_id, outfield_bench_ids, captain_id, vice_captain_id]
+              properties:
+                season_id: {type: integer}
+                gameweek_id: {type: integer}
+                player_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 15
+                  maxItems: 15
+                  items: {type: integer, minimum: 1}
+                starter_ids:
+                  type: array
+                  uniqueItems: true
+                  minItems: 11
+                  maxItems: 11
+                  items: {type: integer, minimum: 1}
+                reserve_keeper_id: {type: integer, minimum: 1}
+                outfield_bench_ids:
+                  type: array
+                  description: Ordered outfield bench priority
+                  uniqueItems: true
+                  minItems: 3
+                  maxItems: 3
+                  items: {type: integer, minimum: 1}
+                captain_id: {type: integer, minimum: 1}
+                vice_captain_id: {type: integer, minimum: 1}
+      responses:
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: Valid selection; squad persistence disabled pending Phase 4}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  parameters:
+    Season:
+      name: season_id
+      in: query
+      required: true
+      schema: {type: integer}
+  schemas:
+    Club:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+    Player:
+      type: object
+      required: [id, name, position, price, status, club, form]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        position: {type: string, enum: [GK, DEF, MID, FWD]}
+        price: {type: string, example: '4.50'}
+        status: {type: string, enum: [active, injured]}
+        club: {$ref: '#/components/schemas/Club'}
+        form:
+          type: number
+          nullable: true
+          description: Always null until approved scoring data exists
+  responses:
+    Unauthorized:
+      description: Missing, expired, revoked or invalid credential
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+    Validation:
+      description: Invalid request parameters or body
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: {type: string}
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {type: string}
+          example:
+            message: The given data was invalid.
+            errors:
+              season_id: [The selected season id is invalid.]
+    Throttled:
+      description: Rate limit exceeded; retry later
+}
+                password: {type: string, format: password, minLength: 12, maxLength: 72}
+                password_confirmation: {type: string, format: password}
+      responses:
+        '200': {description: Reset; sign in separately}
+        '422': {description: Invalid or expired challenge}
+        '429': {description: Rate limited}
+  /auth/me:
+    get:
+      summary: Authenticated mobile profile with account provider
+      responses:
+        '200': {description: "User object with id, name, email and provider (email or google)"}
+        '401': {description: Missing or invalid mobile token}
   /auth/google:
     post:
       operationId: googleLogin
