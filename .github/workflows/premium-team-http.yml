@@ -28,6 +28,9 @@ jobs:
       SESSION_DRIVER: array
       QUEUE_CONNECTION: sync
       NF_PHASE4_HTTP_INTEGRATION: '1'
+      MAIL_MAILER: log
+      LOG_CHANNEL: single
+      LOG_LEVEL: debug
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -43,6 +46,13 @@ jobs:
         with:
           flutter-version: '3.29.3'
           channel: stable
+      - name: Apply only the new email auth module to the pinned schedule/squad backend
+        run: |
+          for file in app/Http/Controllers/MobileEmailAuthController.php app/Notifications/MobileEmailCode.php database/migrations/2027_01_20_000001_mobile_email_challenges.php routes/mobile-email.php; do
+            mkdir -p "pilot-backend/backend/$(dirname "$file")"
+            cp "backend/$file" "pilot-backend/backend/$file"
+          done
+          printf '\nrequire __DIR__.\x27/mobile-email.php\x27;\n' >> pilot-backend/backend/routes/api.php
       - name: Install backend dependencies and migrate disposable database
         working-directory: pilot-backend/backend
         run: |
@@ -77,3 +87,4 @@ jobs:
           if [[ "$ready" != true ]]; then echo "Guarded HTTP server did not return expected 401."; exit 1; fi
           (cd mobile && flutter test --reporter expanded test/phase4_http_integration_test.dart)
           php pilot-backend/backend/tests/Integration/fixture.php --verify
+          python3 backend/tests/Integration/mobile-email-http.py
