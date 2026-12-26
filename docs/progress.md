@@ -149,3 +149,6 @@ Draft feature: password registration with verification, password login, recovery
 
 ### Authentication isolated acceptance follow-up
 Owner approved the rendered design. Added fresh-worktree preparation, isolated Compose configuration on 8002 and Windows acceptance runbook. PR #37 at 558f1ad passed backend tests, Flutter analysis/tests, cross-stack and smoke; APK job pending at last observation. Live SMTP, Google and emulator acceptance remain HOLD; no existing database, credentials or installed app touched. New helper CI checks syntax and public-ID parsing; no local Windows execution claimed.
+
+### Authentication usability follow-up
+Owner reported difficulties across signup, login, verification, Google and layout during emulator acceptance. Corrected wrong host-port diagnostic, cleared stale errors on form switches, improved password confirmation visibility, keyboard actions/compact hero, code entry and recipient instructions. Optional debug-only loopback AUTH_LOCAL_LOG_MAIL=true makes log-only mail explicit. Live root causes not established; regression checks pending CI, no device update or database changes.

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'stadium.dart';
 
 const night = Color(0xff081426),
@@ -106,10 +108,12 @@ typedef EmailAction = Future<String?> Function(String action, Map<String, String
 
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key, required this.busy, required this.onSignIn,
-    this.onEmailAction, this.message});
+    this.onEmailAction, this.message, this.onClearMessage, this.localLogMail = false});
   final bool busy;
   final VoidCallback onSignIn;
   final EmailAction? onEmailAction;
+  final VoidCallback? onClearMessage;
+  final bool localLogMail;
   final String? message;
   @override
   State<SignInPage> createState() => _SignInPageState();
@@ -123,7 +127,7 @@ class _SignInPageState extends State<SignInPage> {
       code = TextEditingController();
   String mode = 'login';
   String? challenge, notice;
-  bool hide = true, submitting = false;
+  bool hide = true, hideConfirmation = true, submitting = false;
   bool get busy => widget.busy || submitting;
   bool get creating => mode == 'register';
   bool get verifying => mode == 'verify-email';
@@ -144,19 +148,21 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   void change(String next) {
+    if (busy && !submitting) return;
     FocusScope.of(context).unfocus();
+    widget.onClearMessage?.call();
     final previousEmail = email.text;
     form.currentState?.reset();
     email.text = previousEmail;
     setState(() {
       mode = next; challenge = null; notice = null;
-      password.clear(); confirmation.clear(); code.clear(); hide = true;
+      password.clear(); confirmation.clear(); code.clear(); hide = true; hideConfirmation = true;
     });
     scrollTop();
   }
 
   Future<void> submit() async {
-    if (busy || widget.onEmailAction == null || !form.currentState!.validate()) return;
+    if (busy || widget.onEmailAction == null || form.currentState == null || !form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() { submitting = true; notice = null; });
     try {
@@ -168,11 +174,15 @@ class _SignInPageState extends State<SignInPage> {
         if (verifying || resetting) 'challenge_id': challenge!,
         if (verifying || resetting) 'code': code.text.trim(),
       });
-      if (!mounted || result == null) return;
+      if (!mounted) return;
+      if (result == null) { scrollTop(); return; }
       if (creating || forgot) {
         final next = creating ? 'verify-email' : 'reset-password';
         setState(() { challenge = result; mode = next; password.clear(); confirmation.clear();
-          code.clear(); notice = 'If your account is eligible, check your email for the 8-digit code.'; });
+          code.clear(); hide = true; hideConfirmation = true;
+          notice = widget.localLogMail
+              ? 'Local test: if eligible, the code is in the backend mail log. No real email is sent.'
+              : 'If your account is eligible, check your email for the 8-digit code.'; });
         scrollTop();
       } else if (verifying || resetting) {
         final wasVerify = verifying;
@@ -187,16 +197,27 @@ class _SignInPageState extends State<SignInPage> {
   Widget field(TextEditingController controller, String label, IconData icon, {
     bool secret = false, TextInputType? keyboard, Iterable<String>? autofill,
     String? Function(String?)? validator, bool visibility = false,
+    bool last = false, bool digits = false,
   }) => Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(
-    key: ValueKey(label), controller: controller, enabled: !busy, obscureText: secret && hide,
+    key: ValueKey(label), controller: controller, enabled: !busy,
+    obscureText: secret && (controller == confirmation ? hideConfirmation : hide),
+    textInputAction: last ? TextInputAction.done : TextInputAction.next,
+    onFieldSubmitted: last ? (_) => submit() : null,
+    inputFormatters: digits ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)] : null,
     keyboardType: keyboard, autofillHints: autofill, autocorrect: false,
     enableSuggestions: !secret, style: type(14, ink, 600),
     validator: validator ?? (v) => v == null || v.trim().isEmpty ? 'Enter $label' : null,
     decoration: InputDecoration(labelText: label, labelStyle: type(13, soft, 600),
       prefixIcon: Icon(icon, color: soft, size: 20),
-      suffixIcon: visibility ? IconButton(tooltip: hide ? 'Show password' : 'Hide password',
-          onPressed: busy ? null : () => setState(() => hide = !hide),
-          icon: Icon(hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: soft)) : null,
+      suffixIcon: visibility ? IconButton(
+          tooltip: controller == confirmation
+              ? (hideConfirmation ? 'Show confirmation' : 'Hide confirmation')
+              : (hide ? 'Show password' : 'Hide password'),
+          onPressed: busy ? null : () => setState(() {
+            if (controller == confirmation) { hideConfirmation = !hideConfirmation; }
+            else { hide = !hide; }
+          }),
+          icon: Icon((controller == confirmation ? hideConfirmation : hide) ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: soft)) : null,
       filled: true, fillColor: const Color(0xfff3f6f7), isDense: true,
       contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xffdce5e8))),
@@ -205,17 +226,19 @@ class _SignInPageState extends State<SignInPage> {
   ));
 
   String? passwordCheck(String? v) => v == null || v.isEmpty ? 'Enter your password' :
-    (creating || resetting) && v.length < 12 ? 'Use at least 12 characters' : null;
+    (creating || resetting) && v.runes.length < 12 ? 'Use at least 12 characters' :
+    utf8.encode(v).length > 72 ? 'Password is too long (72 bytes maximum)' : null;
 
   @override
   Widget build(BuildContext context) {
     final title = creating ? 'Create your account' : verifying ? 'Verify your email' :
         forgot ? 'Forgot password?' : resetting ? 'Reset your password' : 'Welcome back';
     final subtitle = creating ? 'Join Nepal Fantasy and build your first squad.' :
-      verifying || resetting ? 'Enter the code sent to your email address.' :
+      verifying || resetting ? 'Enter the 8-digit code for ${email.text.trim()}. Codes expire after 10 minutes.' :
       forgot ? 'Request a secure code to reset your password.' : 'Sign in and get back to your fantasy team.';
     return Scaffold(backgroundColor: night, body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
-      final heroHeight = (viewport.maxHeight * (creating ? .19 : .24)).clamp(130.0, 225.0).toDouble();
+      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+      final heroHeight = keyboardOpen ? 58.0 : (viewport.maxHeight * (creating ? .19 : .24)).clamp(130.0, 225.0).toDouble();
       return Align(alignment: Alignment.topCenter, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: SingleChildScrollView(
@@ -229,7 +252,7 @@ class _SignInPageState extends State<SignInPage> {
                 begin: Alignment.centerLeft, end: Alignment.centerRight,
                 colors: [Color(0xee081426), Color(0x64081426), Color(0x08081426)]))),
               const Positioned(top: 14, left: 20, right: 20, child: Brand()),
-              Positioned(left: 20, bottom: 19, right: 110, child: Text('Your football.\nYour team.',
+              if (!keyboardOpen) Positioned(left: 20, bottom: 19, right: 110, child: Text('Your football.\nYour team.',
                 style: type(viewport.maxWidth < 370 ? 23 : 27, Colors.white, 800).copyWith(height: 1.06))),
             ])),
             Container(
@@ -248,22 +271,22 @@ class _SignInPageState extends State<SignInPage> {
                     if (widget.message != null || notice != null) ...[
                       Semantics(liveRegion: true, child: Container(
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: notice != null ? const Color(0xffe6f5ed) : const Color(0xffffedf0),
+                        decoration: BoxDecoration(color: widget.message == null ? const Color(0xffe6f5ed) : const Color(0xffffedf0),
                           borderRadius: BorderRadius.circular(10)),
                         child: Text(widget.message ?? notice!, style: type(13, widget.message != null ? const Color(0xff9f1239) : green, 700)))),
                       const SizedBox(height: 10),
                     ],
                     if (creating) field(name, 'Full name', Icons.person_outline, autofill: const [AutofillHints.name],
-                      validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Enter your full name' : null),
+                      validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Enter your full name' : (v!.trim().length > 100 ? 'Use at most 100 characters' : null)),
                     if (normal || forgot) field(email, 'Email address', Icons.mail_outline, keyboard: TextInputType.emailAddress,
-                      autofill: const [AutofillHints.email], validator: (v) => v == null ||
+                      last: forgot, autofill: const [AutofillHints.email], validator: (v) => v == null || v.trim().length > 254 ||
                         !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim()) ? 'Enter a valid email address' : null),
                     if (verifying || resetting) field(code, '8-digit code', Icons.pin_outlined, keyboard: TextInputType.number,
-                      autofill: const [AutofillHints.oneTimeCode], validator: (v) => !RegExp(r'^\d{8}$').hasMatch(v?.trim() ?? '') ? 'Enter the 8-digit code' : null),
+                      last: verifying, digits: true, autofill: const [AutofillHints.oneTimeCode], validator: (v) => !RegExp(r'^\d{8}$').hasMatch(v?.trim() ?? '') ? 'Enter the 8-digit code' : null),
                     if (normal || resetting) field(password, resetting ? 'New password' : 'Password', Icons.lock_outline,
-                      secret: true, visibility: true, validator: passwordCheck,
+                      secret: true, visibility: true, last: mode == 'login', validator: passwordCheck,
                       autofill: [creating || resetting ? AutofillHints.newPassword : AutofillHints.password]),
-                    if (creating || resetting) field(confirmation, 'Confirm password', Icons.lock_outline, secret: true,
+                    if (creating || resetting) field(confirmation, 'Confirm password', Icons.lock_outline, secret: true, visibility: true, last: true,
                       validator: (v) => v != password.text ? 'Passwords do not match' : null),
                     if (creating || resetting) Text('Use at least 12 characters.', style: type(12, soft, 600)),
                     if (mode == 'login') Align(alignment: Alignment.centerRight, child: TextButton(
@@ -272,7 +295,7 @@ class _SignInPageState extends State<SignInPage> {
                     FilledButton(onPressed: busy || widget.onEmailAction == null ? null : submit,
                       style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: Colors.white,
                         minimumSize: const Size(0, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      child: Text(busy ? 'Please wait…' : creating ? 'Create account' : verifying ? 'Verify email' :
+                      child: Text(submitting ? 'Please wait…' : creating ? 'Create account' : verifying ? 'Verify email' :
                         resetting ? 'Set new password' : forgot ? 'Send reset code' : 'Sign in', style: type(15, Colors.white, 800))),
                     if (normal) ...[
                       const SizedBox(height: 10),
@@ -286,7 +309,7 @@ class _SignInPageState extends State<SignInPage> {
                         onPressed: busy ? null : widget.onSignIn,
                         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           SizedBox(width: 20, height: 20, child: Image.asset('assets/google.png')),
-                          const SizedBox(width: 10), Flexible(child: Text(busy ? 'Signing in…' : creating ? 'Sign up with Google' : 'Continue with Google',
+                          const SizedBox(width: 10), Flexible(child: Text(widget.busy && !submitting ? 'Signing in…' : creating ? 'Sign up with Google' : 'Continue with Google',
                             style: type(14, ink, 800))),
                         ])),
                       Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -296,7 +319,7 @@ class _SignInPageState extends State<SignInPage> {
                       ]),
                     ] else ...[
                       TextButton(onPressed: busy ? null : () => change(verifying ? 'register' : resetting ? 'forgot-password' : 'login'),
-                        child: Text(verifying || resetting ? 'Request another code' : 'Back to sign in', style: type(13, green, 800))),
+                        child: Text(verifying ? 'Start over and request a new code' : resetting ? 'Request another code' : 'Back to sign in', style: type(13, green, 800))),
                       if (verifying || resetting) TextButton(onPressed: busy ? null : () => change('login'),
                         child: Text('Back to sign in', style: type(13, green, 800))),
                     ],

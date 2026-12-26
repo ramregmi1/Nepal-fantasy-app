@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
@@ -275,6 +276,9 @@ class _SessionGateState extends State<SessionGate> {
         sessionMessage: message,
       );
     }
-    return SignInPage(busy: busy, message: message, onSignIn: signIn, onEmailAction: emailAction);
+    return SignInPage(busy: busy, message: message, onSignIn: signIn, onEmailAction: emailAction,
+      onClearMessage: () { if (mounted && message != null) setState(() => message = null); },
+      localLogMail: kDebugMode && const bool.fromEnvironment('AUTH_LOCAL_LOG_MAIL') &&
+          const ['localhost', '127.0.0.1', '10.0.2.2'].contains(Uri.tryParse(apiBaseUrl)?.host));
   }
 }
