@@ -64,6 +64,12 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Upload actual integrated squad renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrated-squad-renders
+          path: mobile/build/integrated-squad-renders/*.png
+          if-no-files-found: error
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

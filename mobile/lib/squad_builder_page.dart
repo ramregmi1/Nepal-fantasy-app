@@ -33,13 +33,14 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
   String? error, notice;
   bool listMode = false;
   String sorting = 'Position';
+  String? clubFilter;
   bool busy = true, picking = false, allowExit = false, expired = false;
   String filter = 'All', query = '';
   final search = TextEditingController();
   DateTime get now => (widget.now ?? DateTime.now)();
   SquadWorkspace? get workspace => session.workspace;
   SquadEditMode get mode => workspace?.modeAt(now) ?? SquadEditMode.locked;
-  bool get editable => !busy && !expired && mode != SquadEditMode.locked &&
+  bool get editable => !busy && !expired && workspace != null && mode != SquadEditMode.locked &&
       !session.requiresRefresh && session.pending == null && editor != null;
 
   @override
@@ -78,7 +79,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       if (!mounted) return;
       setState(() {
         editor = SquadEditor(data);
-        filter = 'All'; query = ''; search.clear(); picking = widget.initialMarket;
+        filter = 'All'; clubFilter = null; query = ''; search.clear(); picking = widget.initialMarket;
       });
     } catch (e) {
       report(e);
@@ -89,13 +90,121 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
 
   void choose(String role) {
     if (!editable) return;
-    setState(() { picking = true; filter = role; query = ''; search.clear(); });
+    setState(() { picking = true; filter = role; clubFilter = null; query = ''; search.clear(); });
   }
 
   void modify(VoidCallback action) {
     if (!editable) return;
     setState(() { error = null; notice = null; action(); });
   }
+
+  Future<void> chooseLeader(bool primary) async {
+    if (!editable) return;
+    final e = editor!;
+    final current = primary ? e.captain : e.vice;
+    final opposite = primary ? e.vice : e.captain;
+    final role = primary ? 'Captain' : 'Vice-captain';
+    final picked = await showModalBottomSheet<int>(
+      context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: FractionallySizedBox(
+        heightFactor: .78,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Choose $role', style: ui.type(24)),
+              const SizedBox(height: 5),
+              Text(primary ? 'Your captain earns double points.' :
+                  'Takes over if your captain plays zero minutes.', style: ui.type(14, ui.muted, 500)),
+              const SizedBox(height: 10),
+              Text('Starting XI only · ${e.starters.length} players', style: ui.type(12, ui.mint)),
+            ])),
+          Expanded(child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+            itemCount: e.starters.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 5),
+            itemBuilder: (_, index) {
+              final id = e.starters[index];
+              final blocked = id == opposite;
+              final selected = id == current;
+              return Material(
+                color: selected ? const Color(0xff153a3d) : ui.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: ListTile(
+                  key: ValueKey('leader-$id'),
+                  enabled: !blocked, selected: selected, selectedColor: ui.mint,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  leading: ClubKit(e.club(id), badge: id == e.captain ? 'C' : id == e.vice ? 'VC' : null),
+                  title: Text(e.name(id), style: ui.type(15, blocked ? ui.muted : Colors.white)),
+                  subtitle: Text(blocked ? 'Already ${primary ? 'vice-captain' : 'captain'}' :
+                    '${e.position(id)} · ${e.club(id)}${e.injured(id) ? ' · Injured' : ''}',
+                    style: ui.type(12, e.injured(id) && !blocked ? Colors.amber : ui.muted, 500)),
+                  trailing: Icon(blocked ? Icons.lock_outline : selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                    color: selected ? ui.mint : ui.muted),
+                  onTap: blocked ? null : () => Navigator.pop(ctx, id),
+                ),
+              );
+            },
+          )),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
+        ]),
+      )),
+    );
+    if (mounted && editable && identical(editor, e) && picked != null &&
+        e.starters.contains(picked) && picked != (primary ? e.vice : e.captain)) {
+      modify(() => e.lead(picked, primary));
+    }
+  }
+
+  Widget leaderCard(bool primary) {
+    final e = editor!;
+    final id = primary ? e.captain : e.vice;
+    final opposite = primary ? e.vice : e.captain;
+    final enabled = editable && e.starters.any((player) => player != opposite);
+    final color = primary ? ui.mint : const Color(0xffa7baff);
+    return OutlinedButton(
+      key: ValueKey(primary ? 'choose-captain' : 'choose-vice-captain'),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: primary ? const Color(0xff102e34) : ui.surface,
+        disabledBackgroundColor: ui.surface,
+        foregroundColor: Colors.white,
+        side: BorderSide(color: enabled ? color.withAlpha(id == null ? 95 : 165) : ui.line),
+        padding: const EdgeInsets.all(10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      onPressed: enabled ? () => unawaited(chooseLeader(primary)) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+            child: Text(primary ? 'C' : 'VC', style: ui.type(11, ui.night, 800))),
+          const SizedBox(width: 6),
+          Expanded(child: Text(primary ? 'Captain' : 'Vice-captain', style: ui.type(13, color))),
+          Icon(enabled ? Icons.expand_more : Icons.lock_outline, size: 17, color: ui.muted),
+        ]),
+        const SizedBox(height: 7),
+        Row(children: [
+          if (id != null) ...[ClubKit(e.club(id), size: 26), const SizedBox(width: 4)] else const SizedBox(height: 26),
+          Expanded(child: Text(id == null ? 'Choose player' : e.name(id),
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: ui.type(14, Colors.white, 800))),
+        ]),
+        const SizedBox(height: 3),
+        Text(id == null ? (primary ? 'Double points' : 'Backup captain') :
+          '${e.position(id)} · ${e.club(id)}', maxLines: 1,
+          overflow: TextOverflow.ellipsis, style: ui.type(11, ui.muted, 500)),
+      ]),
+    );
+  }
+
+  Widget leadership() => LayoutBuilder(builder: (context, constraints) {
+    final stacked = constraints.maxWidth < 330 || MediaQuery.textScalerOf(context).scale(14) > 18;
+    return stacked
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          leaderCard(true), const SizedBox(height: 8), leaderCard(false)])
+      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: leaderCard(true)), const SizedBox(width: 8), Expanded(child: leaderCard(false))]);
+  });
 
   Future<void> edit(int id) async {
     final e = editor!;
@@ -123,7 +232,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
         ])));
       },
     );
-    if (mounted && action != null) modify(action);
+    if (mounted && identical(editor, e) && action != null) modify(action);
   }
 
   Future<bool> ask(String title, List<Widget> content, String confirm) async =>
@@ -272,6 +381,12 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
             items: [for (final shape in squadFormations)
               DropdownMenuItem(value: shape, child: Text(shape.split('').join('–')))]),
       ]),
+      leadership(),
+      if (editable && (e.captain == null || e.vice == null))
+        Padding(padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Text(e.starters.isEmpty ? 'Add starting players to choose your captain and vice-captain.' :
+            'Choose two different starting players.', style: ui.type(12, ui.muted, 500))),
+      const SizedBox(height: 10),
       SegmentedButton<bool>(showSelectedIcon: false, segments: const [
         ButtonSegment(value: false, icon: Icon(Icons.sports_soccer), label: Text('Pitch')),
         ButtonSegment(value: true, icon: Icon(Icons.list), label: Text('List')),
@@ -308,7 +423,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
         ])),
       ],
       const SizedBox(height: 8),
-      const Text('Tap a player to assign roles, swap starters or order reserves.', style: TextStyle(fontSize: 12)),
+      Text(editable ? 'Tap a shirt to swap, remove or order your players.' : 'Your locked selection is read-only.', style: ui.type(12, ui.muted, 500)),
     ]);
   }
 
@@ -316,9 +431,11 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
     final e = editor!;
     final visible = e.workspace.roster.values.where((p) =>
       (filter == 'All' || p.position == filter) &&
+      (clubFilter == null || p.club == clubFilter) &&
       '${p.name} ${p.club}'.toLowerCase().contains(query.trim().toLowerCase())).toList();
     if (sorting == 'Price') visible.sort((a, b) => a.halfCredits.compareTo(b.halfCredits));
     if (sorting == 'Name') visible.sort((a, b) => a.name.compareTo(b.name));
+    final clubs = e.workspace.roster.values.map((p) => p.club).toSet().toList()..sort();
     return Column(children: [
       TextField(controller: search, decoration: const InputDecoration(
           prefixIcon: Icon(Icons.search), hintText: 'Search player or club'),
@@ -328,6 +445,14 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
           ChoiceChip(label: Text(role), selected: filter == role,
               onSelected: (_) => setState(() => filter = role)),
       ]),
+      const SizedBox(height: 6),
+      DropdownButtonFormField<String>(
+        value: clubFilter, isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Club', prefixIcon: Icon(Icons.shield_outlined), isDense: true),
+        items: [const DropdownMenuItem<String>(value: null, child: Text('All clubs')),
+          for (final club in clubs) DropdownMenuItem(value: club, child: Text(club, overflow: TextOverflow.ellipsis))],
+        onChanged: (value) => setState(() => clubFilter = value),
+      ),
       Row(children: [
         Expanded(child: Text('${visible.length} players', style: ui.type(15))),
         DropdownButton<String>(value: sorting, items: [for (final s in ['Position','Price','Name']) DropdownMenuItem(value: s, child: Text(s))],
@@ -342,7 +467,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
         Card(color: e.selected.contains(p.id) ? const Color(0xff123b40) : ui.surface, elevation: 0, child: CheckboxListTile(
           secondary: ClubKit(p.club),
           key: ValueKey('select-${p.id}'),
-          value: e.selected.contains(p.id), title: Text(p.name),
+          value: e.selected.contains(p.id), title: Text(p.name, style: ui.type(15)),
           subtitle: Text('${p.position} · ${p.club} · ${_credits(p.halfCredits)} credits${p.injured ? ' · Injured' : ''}', style: ui.type(12, p.injured ? Colors.amber : ui.muted)),
           onChanged: editable ? (_) {
             var changed = false;
@@ -362,25 +487,28 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
     final displayDate = locked && saved != null ? saved.deadline : round?.deadline;
     final sameRound = saved != null && saved.selection.gameweekId == round?.id;
     final balance = locked && saved != null ? saved.remainingHalfCredits : e.remaining;
+    final duration = displayDate?.difference(now);
+    final countdown = duration == null || duration.isNegative ? null : '${duration.inDays > 0 ? '${duration.inDays}d ' : ''}${duration.inHours % 24}h ${duration.inMinutes % 60}m';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: ui.surface, border: Border.all(color: ui.line), borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xff153740), ui.surface], begin: Alignment.topLeft, end: Alignment.bottomRight), border: Border.all(color: ui.line), borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(locked ? 'Locked squad' : round?.name ?? 'Squad', style: const TextStyle(
               color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
-          if (displayDate != null) Text('Deadline: ${_nepal(displayDate)}', style: const TextStyle(color: Colors.white70)),
+          if (displayDate != null) Text('Deadline: ${_nepal(displayDate)}', style: ui.type(12, ui.muted, 500)),
+          if (!locked && countdown != null) Text('Closes in $countdown', style: ui.type(12, ui.mint)),
           const SizedBox(height: 8),
           Text(saved == null ? 'No saved squad yet' : (sameRound || locked)
               ? 'Server gameweek ${saved.selection.gameweekId} · v${saved.selection.expectedVersion}'
               : 'Previous saved squad · changes for next gameweek not saved',
             style: const TextStyle(color: Color(0xff9ce6bc))),
           const SizedBox(height: 12),
-          LinearProgressIndicator(value: ((200 - balance) / 200).clamp(0.0, 1.0).toDouble(), color: ui.mint),
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 5, value: ((200 - balance) / 200).clamp(0.0, 1.0).toDouble(), color: balance < 0 ? Colors.orangeAccent : ui.mint, backgroundColor: ui.line)),
           const SizedBox(height: 10),
           Wrap(spacing: 16, runSpacing: 6, children: [
-            Text('${e.selected.length}/15 players', style: const TextStyle(color: Colors.white)),
-            Text('${_credits(balance)} credits left', style: TextStyle(color: balance < 0 ? Colors.orangeAccent : Colors.white)),
+            Text('${e.selected.length}/15 players', style: ui.type(15, Colors.white, 800)),
+            Text('${_credits(balance)} credits left', style: ui.type(15, balance < 0 ? Colors.orangeAccent : ui.mint, 800)),
             if (mode == SquadEditMode.initial) const Text('Unlimited initial changes', style: TextStyle(color: Colors.white70))
             else if (sameRound) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
                 style: const TextStyle(color: Colors.white70))
@@ -400,7 +528,11 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       const SizedBox(height: 10),
       Wrap(spacing: 12, runSpacing: 5, children: [
         for (final role in positionQuotas.keys)
-          Text('$role ${e.group(role).length}/${positionQuotas[role]}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          InkWell(borderRadius: BorderRadius.circular(9), onTap: editable ? () => choose(role) : null,
+            child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(color: ui.surface, borderRadius: BorderRadius.circular(9), border: Border.all(color: ui.line)),
+              child: Text('$role ${e.group(role).length}/${positionQuotas[role]}',
+                style: ui.type(12, e.group(role).length == positionQuotas[role] ? ui.mint : ui.muted)))),
       ]),
       const SizedBox(height: 10),
       if (picking) roster() else pitch(),
@@ -413,7 +545,8 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
     final pending = session.pending;
     final uncertain = session.uncertainTransfer && pending != null;
     return PopScope(canPop: allowExit || (!busy && !uncertain), child: Scaffold(
-      appBar: AppBar(title: const Text('My Team'), actions: [
+      backgroundColor: ui.night,
+      appBar: AppBar(backgroundColor: ui.night, title: const Text('My Team'), actions: [
         IconButton(tooltip: 'Refresh squad', onPressed: busy || uncertain ? null : load,
             icon: const Icon(Icons.refresh)),
       ]),
