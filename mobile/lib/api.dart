@@ -124,6 +124,8 @@ class FantasyApi {
               409 when _isSquadPath(path) => 'Squad or deadline changed. Refresh before editing again.',
               423 when _isSquadPath(path) => 'Deadline passed. Refresh to see your locked squad.',
               503 when _isSquadPath(path) => 'Squad saving is not available yet.',
+              409 when path == 'auth/login' => 'Sign-in attempt changed. Try signing in again.',
+              409 when path == 'auth/google' => 'Google account or sign-in conflict. Retry or use the original sign-in method.',
               409 => 'Account conflict. Contact support or try again.',
               422 when path == 'auth/verify-email' || path == 'auth/reset-password' => 'Code or details are invalid, expired or already used.',
               422 when path.startsWith('auth/') => 'Check your email and password requirements.',
@@ -150,7 +152,7 @@ class FantasyApi {
     } catch (_) {
       if (kDebugMode && Uri.parse(_baseUrl).host == '10.0.2.2') {
         throw const ApiFailure(0,
-            'Cannot reach Laravel. Check port 8000 on the emulator host and retry.');
+            'Cannot reach Laravel. Check port ${Uri.parse(_baseUrl).port} on the emulator host and retry.');
       }
       throw const ApiFailure(
           0, 'Unable to connect. Check your internet and retry.');

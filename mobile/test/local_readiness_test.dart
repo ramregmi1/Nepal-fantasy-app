@@ -179,4 +179,13 @@ void main() {
                   isNot(contains('private diagnostic')))));
     });
   }
+  test('connection hint follows configured local API port without exposing diagnostics', () async {
+    final api = FantasyApi(baseUrl: 'http://10.0.2.2:8002/api/v1',
+      client: MockClient((_) async => throw http.ClientException('private diagnostic')));
+    addTearDown(api.close);
+    await expectLater(api.emailAction('login', {}), throwsA(isA<ApiFailure>()
+      .having((e) => e.message, 'port', contains('8002'))
+      .having((e) => e.message, 'redaction', isNot(contains('private diagnostic')))));
+  });
+
 }

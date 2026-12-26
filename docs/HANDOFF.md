@@ -120,3 +120,6 @@ Review branch feature/mobile-premium-app-redesign is based on approved-for-desig
 
 ## Auth isolated acceptance
 Use docs/AUTH-LOCAL-ACCEPTANCE.md from feature/auth-isolated-acceptance. New worktrees and explicit local project nf-auth-acceptance use the CI-tested pin and email module, with synthetic seed and local log-only mail. The preparation script makes no DB or device changes. Owner must run the new stack and record results. Existing checkout/8000/8001 and emulator are not modified; do not merge or overwrite. Live device, real mail and product gates remain HOLD.
+
+## Auth usability follow-up
+Separate draft feature/auth-mobile-usability-fixes. For the isolated acceptance backend only, build with --dart-define=AUTH_LOCAL_LOG_MAIL=true along with API_BASE_URL and GOOGLE_SERVER_CLIENT_ID. On loopback debug builds this explains that verification codes are in the private Laravel mail log, not a real inbox. Production flow and server endpoints unchanged; collect exact device failures, do not share codes/passwords/tokens. Verify tests/renders before updating the emulator.
