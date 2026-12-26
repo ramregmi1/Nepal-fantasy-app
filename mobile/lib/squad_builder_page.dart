@@ -368,6 +368,14 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       onTap: editable ? () => unawaited(edit(id)) : null);
   }
 
+  ButtonStyle get segmentStyle => ButtonStyle(
+    backgroundColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.selected) ? ui.mint : ui.surface),
+    foregroundColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.selected) ? ui.night : ui.muted),
+    textStyle: WidgetStatePropertyAll(ui.type(13)),
+  );
+
   Widget pitch() {
     final e = editor!;
     final bench = e.bench;
@@ -387,7 +395,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
           child: Text(e.starters.isEmpty ? 'Add starting players to choose your captain and vice-captain.' :
             'Choose two different starting players.', style: ui.type(12, ui.muted, 500))),
       const SizedBox(height: 10),
-      SegmentedButton<bool>(showSelectedIcon: false, segments: const [
+      SegmentedButton<bool>(style: segmentStyle, showSelectedIcon: false, segments: const [
         ButtonSegment(value: false, icon: Icon(Icons.sports_soccer), label: Text('Pitch')),
         ButtonSegment(value: true, icon: Icon(Icons.list), label: Text('List')),
       ], selected: {listMode}, onSelectionChanged: (v) => setState(() => listMode = v.first)),
@@ -443,6 +451,9 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       Wrap(spacing: 5, children: [
         for (final role in ['All', ...positionQuotas.keys])
           ChoiceChip(label: Text(role), selected: filter == role,
+              selectedColor: ui.mint, checkmarkColor: ui.night,
+              backgroundColor: ui.surface, side: const BorderSide(color: ui.line),
+              labelStyle: ui.type(12, filter == role ? ui.night : ui.muted),
               onSelected: (_) => setState(() => filter = role)),
       ]),
       const SizedBox(height: 6),
@@ -460,7 +471,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       ]),
       Container(color: ui.elevated, padding: const EdgeInsets.all(10), child: Row(children: [
         Expanded(child: Text('PLAYER', style: ui.type(11, ui.muted))),
-        Text('CREDITS', style: ui.type(11, ui.muted)),
+        Text('SELECT', style: ui.type(11, ui.muted)),
       ])),
       if (visible.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('No players match your search.')),
       for (final p in visible)
@@ -491,28 +502,30 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
     final countdown = duration == null || duration.isNegative ? null : '${duration.inDays > 0 ? '${duration.inDays}d ' : ''}${duration.inHours % 24}h ${duration.inMinutes % 60}m';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xff153740), ui.surface], begin: Alignment.topLeft, end: Alignment.bottomRight), border: Border.all(color: ui.line), borderRadius: BorderRadius.circular(18)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(locked ? 'Locked squad' : round?.name ?? 'Squad', style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
-          if (displayDate != null) Text('Deadline: ${_nepal(displayDate)}', style: ui.type(12, ui.muted, 500)),
-          if (!locked && countdown != null) Text('Closes in $countdown', style: ui.type(12, ui.mint)),
-          const SizedBox(height: 8),
+              color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19)),
+          Wrap(spacing: 8, runSpacing: 2, children: [
+            if (displayDate != null) Text('Deadline: ${_nepal(displayDate)}', style: ui.type(11, ui.muted, 600)),
+            if (!locked && countdown != null) Text('Closes in $countdown', style: ui.type(11, ui.mint)),
+          ]),
+          const SizedBox(height: 4),
           Text(saved == null ? 'No saved squad yet' : (sameRound || locked)
               ? 'Server gameweek ${saved.selection.gameweekId} · v${saved.selection.expectedVersion}'
               : 'Previous saved squad · changes for next gameweek not saved',
-            style: const TextStyle(color: Color(0xff9ce6bc))),
-          const SizedBox(height: 12),
+            style: ui.type(11, const Color(0xff9ce6bc), 600)),
+          const SizedBox(height: 7),
           ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(minHeight: 5, value: ((200 - balance) / 200).clamp(0.0, 1.0).toDouble(), color: balance < 0 ? Colors.orangeAccent : ui.mint, backgroundColor: ui.line)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 16, runSpacing: 6, children: [
+          const SizedBox(height: 6),
+          Wrap(spacing: 12, runSpacing: 3, children: [
             Text('${e.selected.length}/15 players', style: ui.type(15, Colors.white, 800)),
             Text('${_credits(balance)} credits left', style: ui.type(15, balance < 0 ? Colors.orangeAccent : ui.mint, 800)),
-            if (mode == SquadEditMode.initial) const Text('Unlimited initial changes', style: TextStyle(color: Colors.white70))
+            if (mode == SquadEditMode.initial) Text('Unlimited initial changes', style: ui.type(11, ui.muted, 600))
             else if (sameRound) Text('${saved.freeTransfersRemaining} free moves · ${saved.transferDeduction} points deducted',
-                style: const TextStyle(color: Colors.white70))
-            else if (!locked) const Text('Allowance confirmed in server preview', style: TextStyle(color: Colors.white70)),
+                style: ui.type(11, ui.muted, 600))
+            else if (!locked) Text('Allowance confirmed in server preview', style: ui.type(11, ui.muted, 600)),
           ]),
         ]),
       ),
@@ -521,7 +534,7 @@ class _SquadBuilderPageState extends State<SquadBuilderPage> {
       if (saved != null && locked)
         const Text('Historical selection is read-only.'),
       if (data.roster.isEmpty) const Text('No registered players in this season.'),
-      SegmentedButton<bool>(showSelectedIcon: false, segments: const [
+      SegmentedButton<bool>(style: segmentStyle, showSelectedIcon: false, segments: const [
         ButtonSegment(value: false, label: Text('My squad')),
         ButtonSegment(value: true, label: Text('Players')),
       ], selected: {picking}, onSelectionChanged: (v) => setState(() => picking = v.first)),
