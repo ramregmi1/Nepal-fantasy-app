@@ -46,7 +46,7 @@ final class MobileEmailAuthController extends Controller
         $id = (string) Str::uuid();
         $key = 'mobile-email:'.$purpose.':'.hash('sha256', $email);
         abort_unless(RateLimiter::attempt($key, 5, fn () => true, 3600), 429);
-        abort_if(app()->environment('production') && in_array(config('mail.default'), ['log', 'array'], true), 503);
+        abort_if(! app()->environment(['local', 'testing']) && in_array(config('mail.default'), ['log', 'array'], true), 503);
         $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
         $eligible = $this->allowedEmail($email) && ($purpose === 'register'
             ? $user === null : $user && ! $user->google_id && $user->email_verified_at && $user->password);
@@ -55,7 +55,7 @@ final class MobileEmailAuthController extends Controller
             DB::table('mobile_email_challenges')->where('expires_at', '<=', now())->delete();
             DB::table('mobile_email_challenges')->insert([
                 'id' => $id, 'email' => $email, 'purpose' => $purpose, 'name' => $name,
-                'password_hash' => $purpose === 'reset' ? $user->password : Hash::make($password),
+                'password_hash' => $purpose === 'reset' ? hash('sha256', $user->password) : Hash::make($password),
                 'code_hash' => $this->digest($id, $code), 'expires_at' => now()->addMinutes(10),
             ]);
             try {
@@ -103,7 +103,7 @@ final class MobileEmailAuthController extends Controller
                     $user = new User(['name' => $challenge->name, 'email' => $challenge->email]);
                     $user->forceFill(['password' => $challenge->password_hash, 'email_verified_at' => now()])->save();
                 } else {
-                    if (! $user || $user->google_id || ! $user->email_verified_at || ! $user->password || ! hash_equals($challenge->password_hash, $user->password)) return false;
+                    if (! $user || $user->google_id || ! $user->email_verified_at || ! $user->password || ! hash_equals($challenge->password_hash, hash('sha256', $user->password))) return false;
                     $user->forceFill(['password' => Hash::make($data['password']), 'remember_token' => null])->save();
                     $user->tokens()->delete();
                     DB::table('sessions')->where('user_id', $user->id)->delete();

@@ -79,3 +79,19 @@ it('does not register or reset staff and Google identities and rejects expired c
     $this->travel(11)->minutes();
     $this->postJson('/api/v1/auth/verify-email', ['challenge_id' => $id, 'code' => $code])->assertUnprocessable();
 });
+
+it('limits verification guesses and never stores a plaintext code', function () {
+    Notification::fake();
+    $id = $this->postJson('/api/v1/auth/register', ['email' => 'guesses@example.invalid', 'name' => 'Test Fan',
+        'password' => 'long-test-password', 'password_confirmation' => 'long-test-password'])->assertStatus(202)->json('challenge_id');
+    $code = mailCode();
+    $row = DB::table('mobile_email_challenges')->where('id', $id)->first();
+    expect($row->code_hash)->not->toBe($code);
+    expect($row->password_hash)->not->toBe('long-test-password');
+    $incorrect = $code === '11111111' ? '22222222' : '11111111';
+    for ($i = 0; $i < 5; $i++) {
+        $this->postJson('/api/v1/auth/verify-email', ['challenge_id' => $id, 'code' => $incorrect])->assertUnprocessable();
+    }
+    $this->postJson('/api/v1/auth/verify-email', ['challenge_id' => $id, 'code' => $code])->assertUnprocessable();
+    $this->assertDatabaseMissing('users', ['email' => 'guesses@example.invalid']);
+});

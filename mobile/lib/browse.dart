@@ -49,6 +49,52 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   int fixtureVersion = 0, fixturePage = 1, fixtureLastPage = 1;
   List<int> get navOrder => const [0, 1, 4, 2, 3];
   final drafts = <int, _TeamDraft>{};
+  SavedSquad? homeSquad;
+  bool homeSquadLoading = false, homeSquadKnown = false;
+  int homeSquadVersion = 0;
+
+  Future<void> checkHomeSquad() async {
+    final id = season;
+    if (!widget.guidedHome || id == null) return;
+    final version = ++homeSquadVersion;
+    final revision = widget.api.sessionRevision;
+    setState(() => homeSquadLoading = true);
+    try {
+      final saved = await widget.api.restoreSquad(id);
+      if (mounted && version == homeSquadVersion && revision == widget.api.sessionRevision) {
+        setState(() { homeSquad = saved; homeSquadKnown = true; });
+      }
+    } on ApiFailure catch (e) {
+      if (!mounted || version != homeSquadVersion || revision != widget.api.sessionRevision) return;
+      if (e.unauthorized) { handle(e); return; }
+      setState(() => homeSquadKnown = false);
+    } catch (_) {
+      if (mounted && version == homeSquadVersion) setState(() => homeSquadKnown = false);
+    } finally {
+      if (mounted && version == homeSquadVersion) setState(() => homeSquadLoading = false);
+    }
+  }
+
+  Widget guidedTeamCard() {
+    final saved = homeSquadKnown ? homeSquad : null;
+    final status = homeSquadLoading ? 'Checking your team…' : !homeSquadKnown ? 'Open My Team to check your squad.' :
+      saved == null ? '15 players · 100 virtual credits' : '${saved.players.length}/15 players · ${(saved.remainingHalfCredits / 2).toStringAsFixed(1)} credits left';
+    final label = homeSquadLoading || !homeSquadKnown ? 'Open My Team' : saved == null ? 'Create Team' : 'View My Team';
+    return Container(padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xff285457)),
+        gradient: const LinearGradient(colors: [Color(0xff173b40), surface])),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [const Icon(Icons.sports_soccer, color: mint, size: 25), const SizedBox(width: 10),
+          Expanded(child: Text('Your fantasy team', style: type(21, Colors.white, 800)))]),
+        const SizedBox(height: 8), Text(status, style: type(13, muted, 600)),
+        if (saved != null) ...[
+          const SizedBox(height: 5), Text(saved.locked ? 'Saved lineup · Locked' : 'Saved lineup · Ready to review', style: type(13, mint, 800)),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: () => navigate(4), icon: const Icon(Icons.arrow_forward), label: Text(label)),
+        if (homeSquadLoading) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
+      ]));
+  }
   Widget shortcut(int i, String title) => Expanded(
       child: FilledButton.icon(
           onPressed: () => navigate(i),
@@ -116,6 +162,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       } else if (season != null) {
         unawaited(loadWeek());
         if (tab == 2) unawaited(loadFixtures());
+        if (tab == 0) unawaited(checkHomeSquad());
       }
     }
   }
@@ -193,6 +240,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       fixturePage = 1; fixtureLastPage = 1;
       tick?.cancel();
       season = id;
+      homeSquad = null; homeSquadKnown = false; homeSquadLoading = false;
       position = null;
       players = [];
       gameweek = null;
@@ -204,10 +252,12 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     searchVersion++;
     weekVersion++;
     fixtureVersion++;
+    homeSquadVersion++;
     if (id != null) {
       unawaited(loadWeek());
       unawaited(loadPlayers());
       if (tab == 2 || widget.guidedHome) unawaited(loadFixtures());
+      if (widget.guidedHome) unawaited(checkHomeSquad());
     }
   }
 
@@ -331,6 +381,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   void navigate(int i) {
     FocusScope.of(context).unfocus();
     setState(() => tab = i);
+    if (i == 0) unawaited(checkHomeSquad());
     if (i == 2 && season != null && !fixturesLoaded && !fixturesLoading) {
       unawaited(loadFixtures());
     }
@@ -344,7 +395,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     if (tab == 2) { await loadFixtures(); return; }
     // Start both requests before yielding so their versions belong to this season.
     await Future.wait(
-        [if (tab != 1) loadWeek(), if (tab != 2 && tab != 4) loadPlayers()]);
+        [if (tab != 1) loadWeek(), if (tab != 2 && tab != 4) loadPlayers(), if (tab == 0 && widget.guidedHome) checkHomeSquad()]);
   }
 
   Future<void> loadFixtures({bool append = false}) async {
@@ -839,7 +890,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                     else if (tab != 1) ...[
                                       gap,
                                       if (widget.guidedHome) ...[
-                                        teamShortcut(),
+                                        guidedTeamCard(),
+                                        const SizedBox(height: 10),
                                         Row(children: [
                                           shortcut(1, 'Find players'),
                                           const SizedBox(width: 10),

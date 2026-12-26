@@ -138,6 +138,10 @@ void main() {
     await capture('choose-competition');
     await tap(find.text('Nepal Super League · 2026/27'));
     await capture('guided-home');
+    final teamAction = find.text('Create Team');
+    expect(teamAction, findsOneWidget);
+    await tap(teamAction);
+    await capture('guided-team-entry');
     await tap(find.text('Profile'));
     await capture('email-profile');
     await browse('normal');

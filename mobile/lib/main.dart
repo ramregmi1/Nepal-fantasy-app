@@ -10,6 +10,7 @@ import 'mobile_config.dart';
 import 'design.dart';
 import 'stadium.dart';
 import 'team_hub.dart';
+import 'squad_contract.dart';
 import 'draft/premium_pitch.dart' show ClubKit;
 export 'design.dart';
 part 'browse.dart';

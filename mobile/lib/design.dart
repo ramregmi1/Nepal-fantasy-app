@@ -145,7 +145,9 @@ class _SignInPageState extends State<SignInPage> {
 
   void change(String next) {
     FocusScope.of(context).unfocus();
+    final previousEmail = email.text;
     form.currentState?.reset();
+    email.text = previousEmail;
     setState(() {
       mode = next; challenge = null; notice = null;
       password.clear(); confirmation.clear(); code.clear(); hide = true;
@@ -275,7 +277,7 @@ class _SignInPageState extends State<SignInPage> {
                     if (normal) ...[
                       const SizedBox(height: 10),
                       Row(children: [const Expanded(child: Divider(color: Color(0xffdce5e8))),
-                        Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text('or continue with', style: type(12, soft, 600))),
+                        Flexible(flex: 4, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('or continue with', textAlign: TextAlign.center, style: type(12, soft, 600)))),
                         const Expanded(child: Divider(color: Color(0xffdce5e8)))]),
                       const SizedBox(height: 10),
                       OutlinedButton(style: OutlinedButton.styleFrom(backgroundColor: Colors.white,
