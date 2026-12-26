@@ -48,8 +48,11 @@ final class MobileEmailAuthController extends Controller
         abort_unless(RateLimiter::attempt($key, 5, fn () => true, 3600), 429);
         abort_if(! app()->environment(['local', 'testing']) && in_array(config('mail.default'), ['log', 'array'], true), 503);
         $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
-        $eligible = $this->allowedEmail($email) && ($purpose === 'register'
-            ? $user === null : $user && ! $user->google_id && $user->email_verified_at && $user->password);
+        $eligible = $this->allowedEmail($email) && match ($purpose) {
+            'register' => $user === null,
+            'link' => $user && $user->google_id && $user->email_verified_at && ! $user->password,
+            default => $user && $user->email_verified_at && $user->password,
+        };
         if ($eligible) {
             $code = str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
             DB::table('mobile_email_challenges')->where('expires_at', '<=', now())->delete();
@@ -82,13 +85,21 @@ final class MobileEmailAuthController extends Controller
         return $this->codeRequest($this->email($r), 'reset');
     }
 
+    public function requestPasswordLink(Request $r)
+    {
+        $user = $r->user();
+        abort_unless($user->google_id && $user->email_verified_at && ! $user->password && $this->allowedEmail($user->email), 409);
+        $data = $r->validate(['password' => $this->passwordRules()]);
+        return $this->codeRequest($user->email, 'link', null, $data['password']);
+    }
+
     private function consume(Request $r, string $purpose)
     {
         $rules = ['challenge_id' => 'required|uuid', 'code' => 'required|string|regex:/^[0-9]{8}$/'];
         if ($purpose === 'reset') $rules['password'] = $this->passwordRules();
         $data = $r->validate($rules);
         try {
-            $done = DB::transaction(function () use ($data, $purpose) {
+            $done = DB::transaction(function () use ($data, $purpose, $r) {
                 $challenge = DB::table('mobile_email_challenges')->where('id', $data['challenge_id'])->lockForUpdate()->first();
                 if (! $challenge || $challenge->purpose !== $purpose || $challenge->attempts >= 5 ||
                     now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($challenge->expires_at))) return false;
@@ -102,8 +113,11 @@ final class MobileEmailAuthController extends Controller
                     if ($user) return false;
                     $user = new User(['name' => $challenge->name, 'email' => $challenge->email]);
                     $user->forceFill(['password' => $challenge->password_hash, 'email_verified_at' => now()])->save();
+                } elseif ($purpose === 'link') {
+                    if (! $user || $user->id !== $r->user()?->id || ! $user->google_id || ! $user->email_verified_at || $user->password || ! $challenge->password_hash) return false;
+                    $user->forceFill(['password' => $challenge->password_hash])->save();
                 } else {
-                    if (! $user || $user->google_id || ! $user->email_verified_at || ! $user->password || ! hash_equals($challenge->password_hash, hash('sha256', $user->password))) return false;
+                    if (! $user || ! $user->email_verified_at || ! $user->password || ! hash_equals($challenge->password_hash, hash('sha256', $user->password))) return false;
                     $user->forceFill(['password' => Hash::make($data['password']), 'remember_token' => null])->save();
                     $user->tokens()->delete();
                     DB::table('sessions')->where('user_id', $user->id)->delete();
@@ -120,6 +134,7 @@ final class MobileEmailAuthController extends Controller
 
     public function verify(Request $r) { return $this->consume($r, 'register'); }
     public function reset(Request $r) { return $this->consume($r, 'reset'); }
+    public function completePasswordLink(Request $r) { return $this->consume($r, 'link'); }
 
     public function login(Request $r)
     {
@@ -135,7 +150,7 @@ final class MobileEmailAuthController extends Controller
         return DB::transaction(function () use ($email, $data) {
             $user = User::whereRaw('LOWER(email) = ?', [$email])->lockForUpdate()->first();
             $valid = Hash::check($data['password'], $user?->password ?? Hash::make(Str::random(32)));
-            abort_unless($valid && $user && ! $user->google_id && $user->email_verified_at && $this->allowedEmail($email), 401, 'Invalid credentials.');
+            abort_unless($valid && $user && $user->email_verified_at && $this->allowedEmail($email), 401, 'Invalid credentials.');
             if (Hash::needsRehash($user->password)) $user->forceFill(['password' => Hash::make($data['password'])])->save();
             $installation = strtolower($data['installation_id']);
             $attempt = (int) $data['login_attempt'];
@@ -159,7 +174,7 @@ final class MobileEmailAuthController extends Controller
     private function profile(User $user): array
     {
         return ['id' => $user->id, 'name' => $user->name, 'email' => $user->email,
-            'provider' => $user->google_id ? 'google' : 'email'];
+            'provider' => $user->google_id ? ($user->password ? 'both' : 'google') : 'email'];
     }
 
     public function me(Request $r)

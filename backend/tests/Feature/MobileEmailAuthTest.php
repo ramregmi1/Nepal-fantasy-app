@@ -65,7 +65,7 @@ it('resets a verified password account, revokes tokens and rejects old credentia
 
 it('does not register or reset staff and Google identities and rejects expired codes', function () {
     Notification::fake();
-    $google = User::factory()->create(['google_id' => 'synthetic-google-subject']);
+    $google = User::factory()->create(['google_id' => 'synthetic-google-subject', 'password' => null]);
     DB::table('staff_access')->insert(['email' => 'staff@example.invalid', 'role' => 'admin']);
     foreach ([$google->email, 'staff@example.invalid'] as $email) {
         $this->postJson('/api/v1/auth/register', ['email' => $email, 'name' => 'Test Fan',
@@ -94,4 +94,29 @@ it('limits verification guesses and never stores a plaintext code', function () 
     }
     $this->postJson('/api/v1/auth/verify-email', ['challenge_id' => $id, 'code' => $code])->assertUnprocessable();
     $this->assertDatabaseMissing('users', ['email' => 'guesses@example.invalid']);
+});
+
+it('links password access to the same verified Google account only with its mobile token and email code', function () {
+    Notification::fake();
+    $user = User::factory()->create(['google_id' => 'linked-google-subject', 'password' => null]);
+    $other = User::factory()->create(['google_id' => 'other-google-subject', 'password' => null]);
+    $token = $user->createToken('mobile:'.Str::uuid(), ['mobile'], now()->addDay())->plainTextToken;
+    $otherToken = $other->createToken('mobile:'.Str::uuid(), ['mobile'], now()->addDay())->plainTextToken;
+    $body = ['password' => 'new-test-password', 'password_confirmation' => 'new-test-password'];
+
+    $this->postJson('/api/v1/auth/link-password', $body)->assertUnauthorized();
+    $this->postJson('/api/v1/auth/login', emailLogin($user->email, $body['password']))->assertUnauthorized();
+    $challenge = $this->withToken($token)->postJson('/api/v1/auth/link-password', $body)->assertStatus(202)->json('challenge_id');
+    $code = mailCode();
+    \Illuminate\Support\Facades\Auth::forgetGuards();
+    $this->withToken($otherToken)->postJson('/api/v1/auth/confirm-password-link', ['challenge_id' => $challenge, 'code' => $code])->assertUnprocessable();
+    \Illuminate\Support\Facades\Auth::forgetGuards();
+    $this->withToken($token)->postJson('/api/v1/auth/confirm-password-link', ['challenge_id' => $challenge, 'code' => $code])->assertOk();
+    $this->withToken($token)->postJson('/api/v1/auth/confirm-password-link', ['challenge_id' => $challenge, 'code' => $code])->assertUnprocessable();
+    \Illuminate\Support\Facades\Auth::forgetGuards();
+    $this->withToken($token)->getJson('/api/v1/auth/me')->assertJsonPath('user.provider', 'both');
+    $login = $this->postJson('/api/v1/auth/login', emailLogin($user->email, $body['password']))->assertOk();
+    expect($login->json('user.id'))->toBe($user->id);
+    expect(User::where('email', $user->email)->count())->toBe(1);
+    $this->withToken($token)->postJson('/api/v1/auth/link-password', $body)->assertConflict();
 });

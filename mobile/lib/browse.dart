@@ -29,6 +29,7 @@ class BrowsePage extends StatefulWidget {
 }
 
 class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
+  bool passwordLinked = false;
   List<Map<String, dynamic>>? competitions;
   List<Map<String, dynamic>> players = [];
   Map<String, dynamic>? gameweek;
@@ -672,11 +673,25 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
               Row(children: [
                 const Icon(Icons.verified_user_outlined, color: mint, size: 15),
                 const SizedBox(width: 5),
-                Expanded(child: Text(widget.provider == 'email' ? 'Verified email account' : widget.provider == 'google' ? 'Google account' : 'Authenticated account', style: type(12, mint, 700))),
+                Expanded(child: Text(widget.provider == 'email' ? 'Verified email account' : widget.provider == 'google' && !passwordLinked ? 'Google account' : widget.provider == 'both' || passwordLinked ? 'Google and email sign-in' : 'Authenticated account', style: type(12, mint, 700))),
               ]),
             ])),
           ])),
         gap,
+        if (widget.provider == 'google' && !passwordLinked) ...[
+          OutlinedButton.icon(
+            onPressed: widget.signingOut ? null : () async {
+              final linked = await showDialog<bool>(
+                context: context,
+                builder: (_) => PasswordLinkDialog(api: widget.api),
+              );
+              if (linked == true && mounted) setState(() => passwordLinked = true);
+            },
+            icon: const Icon(Icons.password),
+            label: const Text('Add email password'),
+          ),
+          const SizedBox(height: 12),
+        ],
         OutlinedButton.icon(
             onPressed: widget.signingOut ? null : logout,
             icon: const Icon(Icons.logout),

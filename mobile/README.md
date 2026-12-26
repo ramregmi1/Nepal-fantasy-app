@@ -263,3 +263,7 @@ A separate draft checkpoint builds on this UI and reuses the existing Phase 4B m
 ### Premium visual refinement (draft)
 
 See [visual refinement](docs/visual-refinement/README.md). The normal app keeps Phase 3 sign-in + read-only directory; the squad/market preview remains a separate debug-only entrypoint, no real writes. Do not install its APK over the ordinary app.
+
+## Google account and email password access (draft)
+
+A Google account keeps its existing user ID and squad when password access is explicitly linked. While signed in with Google, open Profile → Add email password, choose a new password, and enter the emailed eight-digit code. After confirmation, either Google or that email/password signs into the same account. This requires the matching backend endpoints from `docs/AUTH-PASSWORD-LINK.md`; deploying only the Flutter build will show a missing-route error. The isolated local mail log does not deliver real email. Do not use a dummy password or register a second account with the same email.

@@ -123,3 +123,8 @@ Use docs/AUTH-LOCAL-ACCEPTANCE.md from feature/auth-isolated-acceptance. New wor
 
 ## Auth usability follow-up
 Separate draft feature/auth-mobile-usability-fixes. For the isolated acceptance backend only, build with --dart-define=AUTH_LOCAL_LOG_MAIL=true along with API_BASE_URL and GOOGLE_SERVER_CLIENT_ID. On loopback debug builds this explains that verification codes are in the private Laravel mail log, not a real inbox. Production flow and server endpoints unchanged; collect exact device failures, do not share codes/passwords/tokens. Verify tests/renders before updating the emulator.
+
+## Google account password-link proposal
+
+Branch `feature/google-email-password-link` adds a mobile-token and email-code gated password link for an existing Google user. Backend changes require Account 1 review before integration or deployment. See `docs/AUTH-PASSWORD-LINK.md` for endpoints and security behavior. The existing malformed `docs/openapi.yaml` needs coordinated repair; no existing route was removed. Local backend feature suite: 5 passed, 56 assertions on isolated SQLite in Docker with a synthetic application key. Flutter focused email UI suite: 3 passed; password-link widget test: 1 passed. Flutter analysis with `--no-fatal-infos` reported 13 pre-existing info lints and no errors. Live Google, email delivery and device sign-in remain unverified. Next: backend review, schema repair, CI, isolated backend rollout, then owner device acceptance.
+Full Flutter widget suite completed: 81 passed, 1 skipped. Backend full SQLite suite completed: 70 passed, 453 assertions. The debug Android APK and live account linking were not tested in this Cloud workspace; CI and owner acceptance are still needed.

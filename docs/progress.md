@@ -152,3 +152,7 @@ Owner approved the rendered design. Added fresh-worktree preparation, isolated C
 
 ### Authentication usability follow-up
 Owner reported difficulties across signup, login, verification, Google and layout during emulator acceptance. Corrected wrong host-port diagnostic, cleared stale errors on form switches, improved password confirmation visibility, keyboard actions/compact hero, code entry and recipient instructions. Optional debug-only loopback AUTH_LOCAL_LOG_MAIL=true makes log-only mail explicit. Live root causes not established; regression checks pending CI, no device update or database changes.
+
+### Google and email access for one account
+Added draft mobile-token plus email-code password linking on `feature/google-email-password-link`. Both sign-in methods use the existing Google user ID after successful linking, preserving its squad data. Backend feature suite passed 5 tests / 56 assertions on isolated SQLite; focused Flutter UI tests passed 4. API extension and integration gates are in `docs/AUTH-PASSWORD-LINK.md`. Account 1 backend review and live device acceptance remain pending.
+Full suite follow-up: Flutter 81 passed / 1 skipped; Laravel SQLite 70 passed / 453 assertions. Android APK and live OAuth/email verification on the owner emulator remain unverified.
