@@ -96,6 +96,40 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('visible leaders offer only starters, block duplicate roles and save through review', (tester) async {
+    var saved = f.snapshot(f.selection());
+    var writes = 0;
+    final api = f.apiFor((r) async {
+      if (r.url.path.endsWith('/captain')) {
+        writes++;
+        expect(jsonDecode(r.body), {'season_id': f.season, 'gameweek_id': f.round,
+          'expected_version': 1, 'captain_id': 4, 'vice_captain_id': 5});
+        saved = {...f.snapshot(f.selection(version: 1)), 'captain_id': 4, 'vice_captain_id': 5};
+        return f.data(saved);
+      }
+      return f.catalog(r, saved);
+    });
+    await open(tester, api);
+    final captain = find.byKey(const ValueKey('choose-captain'));
+    final vice = find.byKey(const ValueKey('choose-vice-captain'));
+    await tap(tester, captain);
+    expect(find.byKey(const ValueKey('leader-2')), findsNothing);
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('leader-3'))).enabled, isFalse);
+    await tap(tester, find.byKey(const ValueKey('leader-4')));
+    expect(find.descendant(of: captain, matching: find.text('Synthetic 4')), findsOneWidget);
+    await tap(tester, vice);
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('leader-4'))).enabled, isFalse);
+    await tap(tester, find.byKey(const ValueKey('leader-5')));
+    expect(find.descendant(of: vice, matching: find.text('Synthetic 5')), findsOneWidget);
+    expect(writes, 0);
+    await tap(tester, find.text('Review changes'));
+    await tap(tester, find.text('Save captain choices'));
+    expect(writes, 1);
+    expect(find.descendant(of: captain, matching: find.text('Synthetic 4')), findsOneWidget);
+    expect(find.descendant(of: vice, matching: find.text('Synthetic 5')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('server quote requires confirmation and uncertain transfer retries identical body', (tester) async {
     var saved = f.snapshot(f.selection());
     final commits = <String>[];
@@ -145,6 +179,8 @@ void main() {
     await open(tester, empty);
     expect(find.text('No saved squad yet'), findsOneWidget);
     expect(find.text('Select 15 players (0/15)'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('choose-captain'))).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('choose-vice-captain'))).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
     final disabled = f.apiFor((r) async {
       expect(r.method, 'GET');
@@ -160,6 +196,8 @@ void main() {
     });
     await open(tester, locked);
     expect(find.text('Historical selection is read-only.'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('choose-captain'))).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('choose-vice-captain'))).onPressed, isNull);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Deadline passed · Locked')).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
     var expired = false;
