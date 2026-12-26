@@ -188,4 +188,21 @@ void main() {
       .having((e) => e.message, 'redaction', isNot(contains('private diagnostic')))));
   });
 
+  testWidgets('email request tolerates slow response without replaying writes', (tester) async {
+    final response = Completer<http.Response>();
+    var calls = 0;
+    final api = FantasyApi(baseUrl: 'http://10.0.2.2:8002/api/v1',
+      requestTimeout: const Duration(seconds: 1),
+      emailRequestTimeout: const Duration(seconds: 3),
+      client: MockClient((_) { calls++; return response.future; }));
+    addTearDown(api.close);
+    final result = api.emailAction('register', {});
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, 1);
+    response.complete(http.Response('{"challenge_id":"synthetic"}', 202));
+    await tester.pump();
+    expect((await result)['challenge_id'], 'synthetic');
+    expect(calls, 1);
+  });
+
 }

@@ -15,11 +15,13 @@ class FantasyApi {
   FantasyApi(
       {required String baseUrl,
       http.Client? client,
-      Duration requestTimeout = const Duration(seconds: 15)})
+      Duration requestTimeout = const Duration(seconds: 15),
+      Duration emailRequestTimeout = const Duration(seconds: 30)})
       : _baseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), ''),
         _client = client ?? http.Client(),
         _ownReads = client == null,
-        _requestTimeout = requestTimeout {
+        _requestTimeout = requestTimeout,
+        _emailRequestTimeout = emailRequestTimeout {
     final uri = Uri.parse(_baseUrl);
     if (!uri.path.endsWith('/api/v1') ||
         uri.host.isEmpty ||
@@ -40,6 +42,7 @@ class FantasyApi {
   final bool _ownReads;
   final _reads = <http.Client>{};
   final Duration _requestTimeout;
+  final Duration _emailRequestTimeout;
   bool _exchangePending = false;
   String? _token;
   int _sessionRevision = 0;
@@ -57,7 +60,8 @@ class FantasyApi {
   Future<Map<String, dynamic>> _request(String method, String path,
       {Map<String, String>? query,
       Map<String, dynamic>? body,
-      bool enforceTimeout = true}) async {
+      bool enforceTimeout = true,
+      Duration? timeout}) async {
     final session = token;
     Future<http.Response> send() async {
       if (_closed) throw const ApiFailure(0, "Session closed.");
@@ -78,7 +82,7 @@ class FantasyApi {
       try {
         final pending = transport.send(request).then(http.Response.fromStream);
         return await (enforceTimeout
-            ? pending.timeout(_requestTimeout)
+            ? pending.timeout(timeout ?? _requestTimeout)
             : pending);
       } finally {
         if (isolated && _reads.remove(transport)) transport.close();
@@ -151,7 +155,7 @@ class FantasyApi {
       rethrow;
     } catch (_) {
       if (kDebugMode && Uri.parse(_baseUrl).host == '10.0.2.2') {
-        throw const ApiFailure(0,
+        throw ApiFailure(0,
             'Cannot reach Laravel. Check port ${Uri.parse(_baseUrl).port} on the emulator host and retry.');
       }
       throw const ApiFailure(
@@ -220,7 +224,7 @@ class FantasyApi {
   }
 
   Future<Map<String, dynamic>> emailAction(String action, Map<String, String> data) =>
-      _request('POST', 'auth/$action', body: data);
+      _request('POST', 'auth/$action', body: data, timeout: _emailRequestTimeout);
 
   Future<Map<String, dynamic>> account() async {
     final response = await _request('GET', 'auth/me');
