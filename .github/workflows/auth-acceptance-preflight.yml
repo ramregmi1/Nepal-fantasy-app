@@ -23,3 +23,25 @@ jobs:
           $failed = $false
           try { Read-PublicIds @('GOOGLE_MOBILE_SERVER_CLIENT_ID=invalid') 'GOOGLE_MOBILE_SERVER_CLIENT_ID' } catch { $failed = $true }
           if (!$failed) { throw 'Invalid ID accepted' }
+          $fn = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Assert-NewDockerResources'},$true)
+          if (!$fn) { throw 'Missing resource guard' }
+          . ([scriptblock]::Create($fn.Extent.Text))
+          $script:seen = @()
+          $script:blocked = $false
+          function docker {
+              $script:seen += ($args -join ' ')
+              $global:LASTEXITCODE = 0
+              if ($script:blocked -and $args[0] -eq 'network') { 'existing-id' }
+          }
+          Assert-NewDockerResources 'nf-auth-acceptance'
+          $expected = @(
+              'container ls --all --quiet --filter label=com.docker.compose.project=nf-auth-acceptance',
+              'network ls --quiet --filter label=com.docker.compose.project=nf-auth-acceptance',
+              'volume ls --quiet --filter label=com.docker.compose.project=nf-auth-acceptance',
+              'volume ls -q --filter name=^nf-auth-acceptance_pg$'
+          )
+          if (($script:seen -join ';') -ne ($expected -join ';')) { throw 'Unexpected Docker argument list' }
+          $script:blocked = $true
+          $failed = $false
+          try { Assert-NewDockerResources 'nf-auth-acceptance' } catch { $failed = $true }
+          if (!$failed) { throw 'Existing network accepted' }

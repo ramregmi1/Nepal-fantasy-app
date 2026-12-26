@@ -29,13 +29,21 @@ $source = $null
 $endpoint = & docker context inspect --format '{{.Endpoints.docker.Host}}'
 if ($LASTEXITCODE -ne 0 -or "$endpoint" -notmatch '^(npipe:|unix:)' -or
     ($env:DOCKER_HOST -and $env:DOCKER_HOST -notmatch '^(npipe:|unix:)')) { throw 'Local Docker only.' }
-foreach ($kind in @('container','network','volume')) {
-    $flags = if ($kind -eq 'container') { @('-a','-q') } else { @('-q') }
-    $existing = @(& docker $kind ls @flags --filter "label=com.docker.compose.project=$project")
-    if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw "Existing or inaccessible acceptance $kind resources." }
+function Assert-NewDockerResources {
+    param([string]$Project)
+    # Use direct native arguments: Windows PowerShell 5.1 can treat a
+    # single conditionally assigned flag as a scalar when splatted.
+    $label = "label=com.docker.compose.project=$project"
+    $existing = @(& docker container ls --all --quiet --filter $label)
+    if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw 'Existing or inaccessible acceptance container resources.' }
+    $existing = @(& docker network ls --quiet --filter $label)
+    if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw 'Existing or inaccessible acceptance network resources.' }
+    $existing = @(& docker volume ls --quiet --filter $label)
+    if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw 'Existing or inaccessible acceptance volume resources.' }
+    $existing = @(& docker volume ls -q --filter 'name=^nf-auth-acceptance_pg$')
+    if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw 'Acceptance volume exists.' }
 }
-$existing = @(& docker volume ls -q --filter 'name=^nf-auth-acceptance_pg$')
-if ($LASTEXITCODE -ne 0 -or $existing.Count -gt 0) { throw 'Acceptance volume exists.' }
+Assert-NewDockerResources $project
 if (Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue) { throw 'Port 8002 in use.' }
 Push-Location $root
 try {
