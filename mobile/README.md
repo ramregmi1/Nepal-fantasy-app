@@ -263,3 +263,17 @@ A separate draft checkpoint builds on this UI and reuses the existing Phase 4B m
 ### Premium visual refinement (draft)
 
 See [visual refinement](docs/visual-refinement/README.md). The normal app keeps Phase 3 sign-in + read-only directory; the squad/market preview remains a separate debug-only entrypoint, no real writes. Do not install its APK over the ordinary app.
+
+## Check the local authentication backend
+
+The email/password flow requires the isolated authentication backend from
+`docs/AUTH-LOCAL-ACCEPTANCE.md` on port 8002. The existing port 8000 backend
+may support Google and football browsing but lacks `POST /api/v1/auth/login`.
+From Windows PowerShell 5.1, run `./check-local-auth.ps1 -Port 8002` in `mobile/`
+before building. The script sends only an empty validation request and reports
+whether football and email routes are available. It does not test a real login.
+Use `--dart-define=API_BASE_URL=http://10.0.2.2:8002/api/v1` for that isolated
+backend. Email accounts must first complete registration and verification; a
+Google account does not acquire a password from Google sign-in. A placeholder
+or sample password cannot authenticate. If the script fails, follow the isolated
+stack runbook and do not change the existing port 8000 stack or database.
