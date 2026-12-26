@@ -122,7 +122,7 @@ class FantasyApi {
         throw ApiFailure(
             code,
             switch (code) {
-              401 when path == 'auth/login' => 'Email or password is incorrect. Check your details.',
+              401 when path == 'auth/login' => 'Could not sign in with email. Check your details, finish email verification, or use Google if that is how you joined.',
               401 => 'Your session has expired. Sign in again.',
               404 when _isSquadPath(path) => 'Squad API is not available on this server.',
               409 when _isSquadPath(path) => 'Squad or deadline changed. Refresh before editing again.',
