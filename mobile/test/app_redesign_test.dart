@@ -67,6 +67,7 @@ void main() {
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Sign up with Google'));
     await t.tap(find.text('Sign up with Google'));
+    await t.pumpAndSettle();
     expect(calls, 2);
     await t.pumpWidget(MaterialApp(theme: fantasyTheme, home: SignInPage(
       busy: true, onSignIn: () => calls++)));

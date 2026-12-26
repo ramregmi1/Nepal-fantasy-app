@@ -10,6 +10,7 @@ import 'mobile_config.dart';
 import 'design.dart';
 import 'stadium.dart';
 import 'team_hub.dart';
+import 'squad_contract.dart';
 import 'draft/premium_pitch.dart' show ClubKit;
 export 'design.dart';
 part 'browse.dart';
@@ -59,6 +60,7 @@ class _SessionGateState extends State<SessionGate> {
   bool booting = true;
   bool busy = false;
   String? message;
+  Map<String, dynamic>? account;
 
   @override
   void initState() {
@@ -75,6 +77,7 @@ class _SessionGateState extends State<SessionGate> {
       final client = api ??= FantasyApi(baseUrl: apiBaseUrl);
       client.token =
           await (widget.readStoredToken?.call() ?? storage.read(key: tokenKey));
+      if (client.token != null && widget.readStoredToken == null) await loadAccount(client);
     } on ArgumentError {
       message = 'Check API_BASE_URL and rebuild with a valid API address.';
     } on FormatException {
@@ -118,6 +121,23 @@ class _SessionGateState extends State<SessionGate> {
         throw const ApiFailure(
             0, 'Google did not return an ID token. Check OAuth setup.');
       }
+      final login = await nextLogin();
+      final value = await client.signIn(idToken, login.$1,
+          attempt: login.$2, nonce: const Uuid().v4(), onSlow: () {
+        if (mounted) setState(() => message = 'Sign-in is taking longer than expected. Retrying safely…');
+      });
+      await saveSession(client, value);
+      await loadAccount(client);
+    } on ApiFailure catch (e) {
+      message = e.unauthorized ? 'Google sign-in could not be verified.' : e.message;
+    } catch (_) {
+      message = 'Sign-in failed. Please try again.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<(String, int)> nextLogin() async {
       var installation = await storage.read(key: installationKey);
       if (installation == null) {
         installation = const Uuid().v4();
@@ -131,32 +151,71 @@ class _SessionGateState extends State<SessionGate> {
       }
       final attempt = previous + 1;
       await storage.write(key: loginAttemptKey, value: '$attempt');
-      final value = await client.signIn(idToken, installation,
-          attempt: attempt, nonce: const Uuid().v4(), onSlow: () {
-        if (mounted) {
-          setState(() => message =
-              'Sign-in is taking longer than expected. Retrying safely…');
-        }
-      });
-      message = null;
-      client.token = value;
-      try {
-        await storage.write(key: tokenKey, value: value);
-      } catch (_) {
-        try {
-          await client.logout();
-        } catch (_) {}
-        client.token = null;
-        throw const ApiFailure(0, 'Unable to store your session securely.');
-      }
-    } on ApiFailure catch (e) {
-      message =
-          e.unauthorized ? 'Google sign-in could not be verified.' : e.message;
+      return (installation, attempt);
+  }
+
+  Future<void> saveSession(FantasyApi client, String value) async {
+    message = null;
+    client.token = value;
+    try {
+      await storage.write(key: tokenKey, value: value);
     } catch (_) {
-      message = 'Sign-in failed. Please try again.';
+      try { await client.logout(); } catch (_) {}
+      client.token = null;
+      throw const ApiFailure(0, 'Unable to store your session securely.');
+    }
+  }
+
+  Future<void> loadAccount(FantasyApi client) async {
+    try {
+      account = await client.account();
+    } on ApiFailure catch (e) {
+      if (e.unauthorized) {
+        await storage.delete(key: tokenKey);
+        client.token = null;
+        account = null;
+        message = 'Session expired. Please sign in again.';
+      }
+      // A legacy or temporarily unavailable profile endpoint must not erase
+      // a valid session. Browsing will still enforce authentication.
+    }
+  }
+
+  Future<String?> emailAction(String action, Map<String, String> values) async {
+    if (busy || booting || !mounted) return null;
+    setState(() { busy = true; message = null; });
+    try {
+      if (api == null) await restore();
+      final client = api;
+      if (client == null || client.token != null) return null;
+      if (action == 'login') {
+        final login = await nextLogin();
+        final data = await client.emailAction(action, {
+          ...values, 'installation_id': login.$1,
+          'login_attempt': '${login.$2}', 'login_nonce': const Uuid().v4(),
+        });
+        final token = data['access_token'];
+        if (token is! String || token.isEmpty) throw const ApiFailure(0, 'Missing session.');
+        await saveSession(client, token);
+        final user = data['user'];
+        account = user is Map<String, dynamic> ? user : null;
+        return '';
+      }
+      final data = await client.emailAction(action, values);
+      if (action == 'register' || action == 'forgot-password') {
+        final id = data['challenge_id'];
+        if (id is! String || id.isEmpty) throw const ApiFailure(0, 'Missing verification challenge.');
+        return id;
+      }
+      return '';
+    } on ApiFailure catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = 'Unable to complete your request. Please retry.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
+    return null;
   }
 
   Future<void> endSession({bool expired = false}) async {
@@ -176,6 +235,7 @@ class _SessionGateState extends State<SessionGate> {
       // Delete from storage before changing the screen.
       await storage.delete(key: tokenKey);
       api!.token = null;
+      account = null;
       try {
         await (google ??= createGoogleSignIn()).signOut();
       } catch (_) {} // Local/API sessions are already revoked.
@@ -201,8 +261,10 @@ class _SessionGateState extends State<SessionGate> {
     if (api?.token != null) {
       return BrowsePage(
         api: api!,
-        name: google?.currentUser?.displayName,
-        email: google?.currentUser?.email,
+        name: account?['name'] as String? ?? google?.currentUser?.displayName,
+        email: account?['email'] as String? ?? google?.currentUser?.email,
+        provider: account?['provider'] as String?,
+        guidedHome: true,
         onExpired: () {
           unawaited(endSession(expired: true));
         },
@@ -213,6 +275,6 @@ class _SessionGateState extends State<SessionGate> {
         sessionMessage: message,
       );
     }
-    return SignInPage(busy: busy, message: message, onSignIn: signIn);
+    return SignInPage(busy: busy, message: message, onSignIn: signIn, onEmailAction: emailAction);
   }
 }

@@ -15,3 +15,5 @@ Route::prefix('v1')->group(function () {
         Route::put('squad', [MobileFootballController::class, 'squad']);
     });
 });
+
+require __DIR__.'/mobile-email.php';

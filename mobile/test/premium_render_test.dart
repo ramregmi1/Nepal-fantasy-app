@@ -110,10 +110,40 @@ void main() {
         await precacheImage(AssetImage(asset), t.element(find.byType(ScaffoldMessenger)));
       }
     });
-    await mount(SignInPage(busy: false, onSignIn: () {}));
+    Future<String?> previewAction(String action, Map<String, String> data) async =>
+        action == 'register' || action == 'forgot-password' ? 'synthetic-challenge' : '';
+    await mount(SignInPage(busy: false, onSignIn: () {}, onEmailAction: previewAction));
     await capture('sign-in');
     await tap(find.byKey(const ValueKey('auth-mode-toggle')));
     await capture('sign-up');
+    for (final field in {
+      'Full name': 'Demo Supporter', 'Email address': 'demo@example.invalid',
+      'Password': 'synthetic-password', 'Confirm password': 'synthetic-password',
+    }.entries) {
+      final finder = find.byKey(ValueKey(field.key));
+      await t.ensureVisible(finder); await t.enterText(finder, field.value); await t.pumpAndSettle();
+    }
+    await tap(find.text('Create account'));
+    await capture('verify-email');
+    await mount(SignInPage(busy: false, onSignIn: () {}, onEmailAction: previewAction));
+    await tap(find.text('Forgot password?'));
+    await capture('forgot-password');
+    await t.enterText(find.byKey(const ValueKey('Email address')), 'demo@example.invalid');
+    await tap(find.text('Send reset code'));
+    await capture('reset-password');
+    final guideApi = sample();
+    addTearDown(guideApi.close);
+    await mount(BrowsePage(api: guideApi, name: 'Demo Supporter', email: 'demo@example.invalid',
+      provider: 'email', guidedHome: true, clock: () => now, onLogout: () {}, onExpired: () {}));
+    await capture('choose-competition');
+    await tap(find.text('Nepal Super League · 2026/27'));
+    await capture('guided-home');
+    final teamAction = find.text('Create Team');
+    expect(teamAction, findsOneWidget);
+    await tap(teamAction);
+    await capture('guided-team-entry');
+    await tap(find.text('Profile'));
+    await capture('email-profile');
     await browse('normal');
     await capture('home');
     await tap(find.text('Players'));
@@ -166,10 +196,10 @@ void main() {
     await t.pumpAndSettle();
     await capture('connection-error');
     await t.binding.setSurfaceSize(const Size(360, 780));
-    await mount(SignInPage(busy: false, onSignIn: () {}));
+    await mount(SignInPage(busy: false, onSignIn: () {}, onEmailAction: previewAction));
     await tap(find.byKey(const ValueKey('auth-mode-toggle')));
     await capture('compact-sign-up');
-    await mount(SignInPage(busy: false, message: 'Unable to connect. Please retry.', onSignIn: () {}));
+    await mount(SignInPage(busy: false, message: 'Unable to connect. Please retry.', onSignIn: () {}, onEmailAction: previewAction));
     await capture('sign-in-error');
     await t.pumpWidget(const SizedBox());
   });

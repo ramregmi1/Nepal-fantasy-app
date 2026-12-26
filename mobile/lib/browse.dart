@@ -11,11 +11,14 @@ class BrowsePage extends StatefulWidget {
       this.clock,
       this.name,
       this.email,
+      this.provider,
+      this.guidedHome = false,
       this.showLegacyTeamPreview = false});
   // Kept solely for the existing isolated, in-memory preview and its tests.
   final bool showLegacyTeamPreview;
   final DateTime Function()? clock;
-  final String? name, email;
+  final String? name, email, provider;
+  final bool guidedHome;
   final FantasyApi api;
   final VoidCallback onExpired;
   final VoidCallback onLogout;
@@ -46,6 +49,52 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   int fixtureVersion = 0, fixturePage = 1, fixtureLastPage = 1;
   List<int> get navOrder => const [0, 1, 4, 2, 3];
   final drafts = <int, _TeamDraft>{};
+  SavedSquad? homeSquad;
+  bool homeSquadLoading = false, homeSquadKnown = false;
+  int homeSquadVersion = 0;
+
+  Future<void> checkHomeSquad() async {
+    final id = season;
+    if (!widget.guidedHome || id == null) return;
+    final version = ++homeSquadVersion;
+    final revision = widget.api.sessionRevision;
+    setState(() => homeSquadLoading = true);
+    try {
+      final saved = await widget.api.restoreSquad(id);
+      if (mounted && version == homeSquadVersion && revision == widget.api.sessionRevision) {
+        setState(() { homeSquad = saved; homeSquadKnown = true; });
+      }
+    } on ApiFailure catch (e) {
+      if (!mounted || version != homeSquadVersion || revision != widget.api.sessionRevision) return;
+      if (e.unauthorized) { handle(e); return; }
+      setState(() => homeSquadKnown = false);
+    } catch (_) {
+      if (mounted && version == homeSquadVersion) setState(() => homeSquadKnown = false);
+    } finally {
+      if (mounted && version == homeSquadVersion) setState(() => homeSquadLoading = false);
+    }
+  }
+
+  Widget guidedTeamCard() {
+    final saved = homeSquadKnown ? homeSquad : null;
+    final status = homeSquadLoading ? 'Checking your team…' : !homeSquadKnown ? 'Open My Team to check your squad.' :
+      saved == null ? '15 players · 100 virtual credits' : '${saved.players.length}/15 players · ${(saved.remainingHalfCredits / 2).toStringAsFixed(1)} credits left';
+    final label = homeSquadLoading || !homeSquadKnown ? 'Open My Team' : saved == null ? 'Create Team' : 'View My Team';
+    return Container(padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xff285457)),
+        gradient: const LinearGradient(colors: [Color(0xff173b40), surface])),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [const Icon(Icons.sports_soccer, color: mint, size: 25), const SizedBox(width: 10),
+          Expanded(child: Text('Your fantasy team', style: type(21, Colors.white, 800)))]),
+        const SizedBox(height: 8), Text(status, style: type(13, muted, 600)),
+        if (saved != null) ...[
+          const SizedBox(height: 5), Text(saved.locked ? 'Saved lineup · Locked' : 'Saved lineup · Ready to review', style: type(13, mint, 800)),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: () => navigate(4), icon: const Icon(Icons.arrow_forward), label: Text(label)),
+        if (homeSquadLoading) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
+      ]));
+  }
   Widget shortcut(int i, String title) => Expanded(
       child: FilledButton.icon(
           onPressed: () => navigate(i),
@@ -113,6 +162,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       } else if (season != null) {
         unawaited(loadWeek());
         if (tab == 2) unawaited(loadFixtures());
+        if (tab == 0) unawaited(checkHomeSquad());
       }
     }
   }
@@ -167,6 +217,9 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       final data = await widget.api.competitions();
       if (mounted && request == catalogueVersion) {
         setState(() => competitions = data);
+        if (widget.guidedHome && season == null && choices.length == 1) {
+          selectSeason(choices.keys.single);
+        }
       }
     } catch (e) {
       if (mounted && request == catalogueVersion) handle(e);
@@ -187,6 +240,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       fixturePage = 1; fixtureLastPage = 1;
       tick?.cancel();
       season = id;
+      homeSquad = null; homeSquadKnown = false; homeSquadLoading = false;
       position = null;
       players = [];
       gameweek = null;
@@ -198,10 +252,12 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     searchVersion++;
     weekVersion++;
     fixtureVersion++;
+    homeSquadVersion++;
     if (id != null) {
       unawaited(loadWeek());
       unawaited(loadPlayers());
-      if (tab == 2) unawaited(loadFixtures());
+      if (tab == 2 || widget.guidedHome) unawaited(loadFixtures());
+      if (widget.guidedHome) unawaited(checkHomeSquad());
     }
   }
 
@@ -325,6 +381,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
   void navigate(int i) {
     FocusScope.of(context).unfocus();
     setState(() => tab = i);
+    if (i == 0) unawaited(checkHomeSquad());
     if (i == 2 && season != null && !fixturesLoaded && !fixturesLoading) {
       unawaited(loadFixtures());
     }
@@ -338,7 +395,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
     if (tab == 2) { await loadFixtures(); return; }
     // Start both requests before yielding so their versions belong to this season.
     await Future.wait(
-        [if (tab != 1) loadWeek(), if (tab != 2 && tab != 4) loadPlayers()]);
+        [if (tab != 1) loadWeek(), if (tab != 2 && tab != 4) loadPlayers(), if (tab == 0 && widget.guidedHome) checkHomeSquad()]);
   }
 
   Future<void> loadFixtures({bool append = false}) async {
@@ -442,7 +499,13 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                               icon: const Icon(Icons.refresh),
                               label: const Text('Refresh'))
                         ])))),
-        if (tab == 0) ...[shortcuts(), if (!widget.showLegacyTeamPreview) teamShortcut()],
+        if (tab == 0 && !widget.guidedHome) ...[shortcuts(), if (!widget.showLegacyTeamPreview) teamShortcut()],
+        if (tab == 0 && widget.guidedHome) ...[
+          section('Season fixtures', 2),
+          if (fixturesLoading) const LinearProgressIndicator(),
+          for (final match in seasonFixtures.take(3)) FixtureRow(fixture: match, compact: true),
+          if (!fixturesLoading && seasonFixtures.isEmpty) notice(fixtureError ?? 'No scheduled fixtures to show.', () => navigate(2), 'Open fixtures'),
+        ],
         if (tab == 2)
           TextButton(
               onPressed: () => navigate(1), child: const Text('Browse players'))
@@ -463,8 +526,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
       if (loadingWeek) const LinearProgressIndicator(),
       WeekBanner(week: week, remaining: deadline?.difference(now)),
       if (tab == 0) ...[
-        shortcuts(),
-        if (!widget.showLegacyTeamPreview) teamShortcut(),
+        if (!widget.guidedHome) ...[shortcuts(), if (!widget.showLegacyTeamPreview) teamShortcut()],
         section('Upcoming fixtures', 2)
       ] else ...[
         gap,
@@ -604,13 +666,13 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                 style: type(23, night, 800))),
             const SizedBox(width: 15),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.name ?? 'Signed in with Google', style: type(19, Colors.white, 800)),
+              Text(widget.name ?? 'Fantasy manager', style: type(19, Colors.white, 800)),
               if (widget.email != null) Text(widget.email!, style: type(12, muted, 600)),
               const SizedBox(height: 7),
               Row(children: [
                 const Icon(Icons.verified_user_outlined, color: mint, size: 15),
                 const SizedBox(width: 5),
-                Expanded(child: Text('Google account', style: type(12, mint, 700))),
+                Expanded(child: Text(widget.provider == 'email' ? 'Verified email account' : widget.provider == 'google' ? 'Google account' : 'Authenticated account', style: type(12, mint, 700))),
               ]),
             ])),
           ])),
@@ -640,7 +702,7 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
             onTap: () => showFantasyInfo(context, points: false)),
           const Divider(color: line),
           const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.verified_user_outlined, color: mint),
-            title: Text('Account security'), subtitle: Text('Google sign-in · Session managed securely')),
+            title: Text('Account security'), subtitle: Text('Session managed securely')),
         ])),
         const SizedBox(height: 20),
         Text('Preferences', style: type(19)),
@@ -758,8 +820,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                 else ...[
                                   const SizedBox(height: 12),
                                   if (tab == 0) ...[
-                                    Text('Match centre', style: type(28, Colors.white, 800)),
-                                    Text('Plan your team. Follow the football.', style: type(13, muted, 600)),
+                                    Text(widget.guidedHome && widget.name?.trim().isNotEmpty == true ? 'Welcome, ${widget.name!.trim().split(' ').first}' : 'Match centre', style: type(28, Colors.white, 800)),
+                                    Text(widget.guidedHome ? 'Manage your squad and follow the season.' : 'Plan your team. Follow the football.', style: type(13, muted, 600)),
                                     const SizedBox(height: 12),
                                   ],
                                   OutlinedButton(
@@ -786,7 +848,18 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                         const Icon(Icons.expand_more,
                                             color: muted)
                                       ])),
-                                  if (season == null) ...[
+                                  if (season == null && widget.guidedHome) ...[
+                                    gap,
+                                    Text('Choose your competition', style: type(22)),
+                                    const SizedBox(height: 6),
+                                    Text('Select a season to see fixtures and build your team.', style: type(14, muted, 600)),
+                                    for (final entry in choices.entries)
+                                      Padding(padding: const EdgeInsets.only(top: 10), child: box(ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: const Icon(Icons.emoji_events_outlined, color: mint),
+                                        title: Text(entry.value), trailing: const Icon(Icons.chevron_right),
+                                        onTap: () => selectSeason(entry.key)))),
+                                  ] else if (season == null) ...[
                                     gap,
                                     const ClipRRect(
                                         borderRadius: radius,
@@ -816,6 +889,16 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                     else if (tab == 2) ...fixtureBrowser()
                                     else if (tab != 1) ...[
                                       gap,
+                                      if (widget.guidedHome) ...[
+                                        guidedTeamCard(),
+                                        const SizedBox(height: 10),
+                                        Row(children: [
+                                          shortcut(1, 'Find players'),
+                                          const SizedBox(width: 10),
+                                          shortcut(2, 'Schedule'),
+                                        ]),
+                                        const SizedBox(height: 14),
+                                      ],
                                       ...scheduleCards()
                                     ],
                                     if (tab != 2 && tab != 4) ...roster(),

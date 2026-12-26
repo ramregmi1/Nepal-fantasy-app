@@ -118,12 +118,15 @@ class FantasyApi {
         throw ApiFailure(
             code,
             switch (code) {
+              401 when path == 'auth/login' => 'Email or password is incorrect. Check your details.',
               401 => 'Your session has expired. Sign in again.',
               404 when _isSquadPath(path) => 'Squad API is not available on this server.',
               409 when _isSquadPath(path) => 'Squad or deadline changed. Refresh before editing again.',
               423 when _isSquadPath(path) => 'Deadline passed. Refresh to see your locked squad.',
               503 when _isSquadPath(path) => 'Squad saving is not available yet.',
               409 => 'Account conflict. Contact support or try again.',
+              422 when path == 'auth/verify-email' || path == 'auth/reset-password' => 'Code or details are invalid, expired or already used.',
+              422 when path.startsWith('auth/') => 'Check your email and password requirements.',
               422 => 'Some information is invalid. Check your selection.',
               429 => 'Too many requests. Wait a moment and retry.',
               503 when path == 'auth/google' =>
@@ -212,6 +215,18 @@ class FantasyApi {
       hard.cancel();
       _exchangePending = false;
     }
+  }
+
+  Future<Map<String, dynamic>> emailAction(String action, Map<String, String> data) =>
+      _request('POST', 'auth/$action', body: data);
+
+  Future<Map<String, dynamic>> account() async {
+    final response = await _request('GET', 'auth/me');
+    final user = response['user'];
+    if (user is! Map<String, dynamic>) {
+      throw const ApiFailure(0, 'Unexpected account response.');
+    }
+    return user;
   }
 
   Future<void> logout() async {

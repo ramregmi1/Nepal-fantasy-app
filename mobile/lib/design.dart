@@ -102,114 +102,211 @@ class LaunchPage extends StatelessWidget {
       ])));
 }
 
+typedef EmailAction = Future<String?> Function(String action, Map<String, String> values);
+
 class SignInPage extends StatefulWidget {
-  const SignInPage(
-      {super.key, required this.busy, required this.onSignIn, this.message});
+  const SignInPage({super.key, required this.busy, required this.onSignIn,
+    this.onEmailAction, this.message});
   final bool busy;
   final VoidCallback onSignIn;
+  final EmailAction? onEmailAction;
   final String? message;
   @override
   State<SignInPage> createState() => _SignInPageState();
 }
 
 class _SignInPageState extends State<SignInPage> {
-  bool creating = false;
+  final form = GlobalKey<FormState>();
+  final scroll = ScrollController();
+  final email = TextEditingController(), name = TextEditingController(),
+      password = TextEditingController(), confirmation = TextEditingController(),
+      code = TextEditingController();
+  String mode = 'login';
+  String? challenge, notice;
+  bool hide = true, submitting = false;
+  bool get busy => widget.busy || submitting;
+  bool get creating => mode == 'register';
+  bool get verifying => mode == 'verify-email';
+  bool get resetting => mode == 'reset-password';
+  bool get forgot => mode == 'forgot-password';
+  bool get normal => mode == 'login' || creating;
+  static const ink = Color(0xff09273a), green = Color(0xff087a60), soft = Color(0xff526575);
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: night,
-    body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
-      final heroHeight = (viewport.maxHeight * .48).clamp(218.0, 420.0).toDouble();
-      final compact = viewport.maxWidth < 370;
-      return Align(alignment: Alignment.topCenter,
+  void dispose() {
+    for (final c in [email, name, password, confirmation, code]) { c.dispose(); }
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void scrollTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && scroll.hasClients) scroll.jumpTo(0); });
+  }
+
+  void change(String next) {
+    FocusScope.of(context).unfocus();
+    final previousEmail = email.text;
+    form.currentState?.reset();
+    email.text = previousEmail;
+    setState(() {
+      mode = next; challenge = null; notice = null;
+      password.clear(); confirmation.clear(); code.clear(); hide = true;
+    });
+    scrollTop();
+  }
+
+  Future<void> submit() async {
+    if (busy || widget.onEmailAction == null || !form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() { submitting = true; notice = null; });
+    try {
+      final result = await widget.onEmailAction!(mode, {
+        if (!verifying && !resetting) 'email': email.text.trim(),
+        if (creating) 'name': name.text.trim(),
+        if (normal || resetting) 'password': password.text,
+        if (creating || resetting) 'password_confirmation': confirmation.text,
+        if (verifying || resetting) 'challenge_id': challenge!,
+        if (verifying || resetting) 'code': code.text.trim(),
+      });
+      if (!mounted || result == null) return;
+      if (creating || forgot) {
+        final next = creating ? 'verify-email' : 'reset-password';
+        setState(() { challenge = result; mode = next; password.clear(); confirmation.clear();
+          code.clear(); notice = 'If your account is eligible, check your email for the 8-digit code.'; });
+        scrollTop();
+      } else if (verifying || resetting) {
+        final wasVerify = verifying;
+        change('login');
+        setState(() => notice = wasVerify ? 'Email verified. Sign in to begin.' : 'Password updated. Sign in again.');
+      }
+    } finally {
+      if (mounted) setState(() => submitting = false);
+    }
+  }
+
+  Widget field(TextEditingController controller, String label, IconData icon, {
+    bool secret = false, TextInputType? keyboard, Iterable<String>? autofill,
+    String? Function(String?)? validator, bool visibility = false,
+  }) => Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(
+    key: ValueKey(label), controller: controller, enabled: !busy, obscureText: secret && hide,
+    keyboardType: keyboard, autofillHints: autofill, autocorrect: false,
+    enableSuggestions: !secret, style: type(14, ink, 600),
+    validator: validator ?? (v) => v == null || v.trim().isEmpty ? 'Enter $label' : null,
+    decoration: InputDecoration(labelText: label, labelStyle: type(13, soft, 600),
+      prefixIcon: Icon(icon, color: soft, size: 20),
+      suffixIcon: visibility ? IconButton(tooltip: hide ? 'Show password' : 'Hide password',
+          onPressed: busy ? null : () => setState(() => hide = !hide),
+          icon: Icon(hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: soft)) : null,
+      filled: true, fillColor: const Color(0xfff3f6f7), isDense: true,
+      contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xffdce5e8))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xffdce5e8))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: green, width: 2))),
+  ));
+
+  String? passwordCheck(String? v) => v == null || v.isEmpty ? 'Enter your password' :
+    (creating || resetting) && v.length < 12 ? 'Use at least 12 characters' : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = creating ? 'Create your account' : verifying ? 'Verify your email' :
+        forgot ? 'Forgot password?' : resetting ? 'Reset your password' : 'Welcome back';
+    final subtitle = creating ? 'Join Nepal Fantasy and build your first squad.' :
+      verifying || resetting ? 'Enter the code sent to your email address.' :
+      forgot ? 'Request a secure code to reset your password.' : 'Sign in and get back to your fantasy team.';
+    return Scaffold(backgroundColor: night, body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
+      final heroHeight = (viewport.maxHeight * (creating ? .19 : .24)).clamp(130.0, 225.0).toDouble();
+      return Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ClipRRect(borderRadius: BorderRadius.circular(24), child: SizedBox(height: heroHeight,
-                child: Stack(fit: StackFit.expand, children: [
-                  Image.asset('assets/nepal-login-hero.jpg', fit: BoxFit.cover,
-                    alignment: const Alignment(.24, -.24), excludeFromSemantics: true),
-                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                    colors: [Color(0xb0081426), Color(0x00081426), Color(0x33081426), night],
-                    stops: [0, .28, .53, 1]))),
-                  const Positioned(top: 18, left: 18, right: 18, child: Brand()),
-                  Positioned(left: 19, right: 19, bottom: 17,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Container(width: 34, height: 4, decoration: BoxDecoration(color: mint, borderRadius: BorderRadius.circular(2))),
-                      const SizedBox(height: 11),
-                      Text('Your football.\nYour team.', style: type(compact ? 31 : 40, Colors.white, 800).copyWith(height: 1.04)),
-                      const SizedBox(height: 7),
-                      Text('Nepali football, reimagined for fans.', style: type(13, const Color(0xffd7e4ed), 600))
-                    ]))
-                ]))),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.fromLTRB(19, 16, 19, 18),
-                decoration: BoxDecoration(color: surface, border: Border.all(color: line),
-                  borderRadius: BorderRadius.circular(22)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text(creating ? 'Create your account' : 'Welcome back',
-                      style: type(26, Colors.white, 800).copyWith(height: 1.13))),
-                    const SizedBox(width: 8),
-                    Container(padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(color: mint.withAlpha(22), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(creating ? Icons.person_add_alt_1 : Icons.sports_soccer, color: mint, size: 25)),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(creating
-                    ? 'Join with Google. Your first sign-in creates your Nepal Fantasy account.'
-                    : 'Sign in to explore players, fixtures and manage your fantasy team.',
-                    style: type(14, muted, 600)),
-                  const SizedBox(height: 18),
-                  if (widget.message != null) ...[
-                    Semantics(liveRegion: true, child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: widget.busy ? panel : const Color(0xff3a2032),
-                        borderRadius: BorderRadius.circular(12), border: Border.all(color: widget.busy ? line : rose)),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Icon(widget.busy ? Icons.info_outline : Icons.error_outline, color: widget.busy ? muted : rose, size: 20),
-                        const SizedBox(width: 9),
-                        Expanded(child: Text(widget.message!, style: type(13, widget.busy ? muted : rose, 700)))
-                      ]))),
-                    const SizedBox(height: 12)
-                  ],
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white, foregroundColor: night,
-                      disabledBackgroundColor: const Color(0xffd9e4e9), disabledForegroundColor: night,
-                      side: const BorderSide(color: Color(0xffbccbd4)),
-                      minimumSize: const Size(0, 56), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
-                    onPressed: widget.busy ? null : widget.onSignIn,
-                    child: Row(children: [
-                      SizedBox(width: 23, height: 23, child: widget.busy
-                          ? const CircularProgressIndicator(strokeWidth: 2, color: night)
-                          : Image.asset('assets/google.png')),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(widget.busy ? 'Signing in…' : creating ? 'Sign up with Google' : 'Continue with Google',
-                        textAlign: TextAlign.center, style: type(15, night, 800))),
-                      const SizedBox(width: 6),
-                      Icon(widget.busy ? Icons.lock_outline : Icons.arrow_forward_rounded, size: 20, color: night)
-                    ])),
-                  const SizedBox(height: 5),
-                  Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, children: [
-                    Text(creating ? 'Already have an account?' : 'New to Nepal Fantasy?', style: type(13, muted, 600)),
-                    TextButton(key: const ValueKey('auth-mode-toggle'),
-                      onPressed: widget.busy ? null : () => setState(() => creating = !creating),
-                      style: TextButton.styleFrom(foregroundColor: mint, minimumSize: const Size(46, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8)),
-                      child: Text(creating ? 'Sign in' : 'Sign up', style: type(14, mint, 800)))
-                  ]),
-                ])),
-              const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.shield_outlined, size: 17, color: mint), const SizedBox(width: 7),
-                Flexible(child: Text('Free to play · No payments or wagering',
-                  textAlign: TextAlign.center, style: type(12, muted, 600)))
-              ])
-            ]))));
+          controller: scroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: heroHeight, child: Stack(fit: StackFit.expand, children: [
+              Image.asset('assets/nepal-login-hero.jpg', fit: BoxFit.cover,
+                alignment: const Alignment(.36, -.78), excludeFromSemantics: true),
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                begin: Alignment.centerLeft, end: Alignment.centerRight,
+                colors: [Color(0xee081426), Color(0x64081426), Color(0x08081426)]))),
+              const Positioned(top: 14, left: 20, right: 20, child: Brand()),
+              Positioned(left: 20, bottom: 19, right: 110, child: Text('Your football.\nYour team.',
+                style: type(viewport.maxWidth < 370 ? 23 : 27, Colors.white, 800).copyWith(height: 1.06))),
+            ])),
+            Container(
+              decoration: const BoxDecoration(color: Colors.white,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))),
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+              child: Theme(data: ThemeData(useMaterial3: true, brightness: Brightness.light,
+                  fontFamily: 'Manrope', colorScheme: const ColorScheme.light(primary: green,
+                    onPrimary: Colors.white, error: Color(0xffb42336))),
+                child: AutofillGroup(child: Form(key: form, child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(title, style: type(27, ink, 800).copyWith(height: 1.1)),
+                    const SizedBox(height: 6),
+                    Text(subtitle, style: type(13, soft, 600)),
+                    const SizedBox(height: 16),
+                    if (widget.message != null || notice != null) ...[
+                      Semantics(liveRegion: true, child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: notice != null ? const Color(0xffe6f5ed) : const Color(0xffffedf0),
+                          borderRadius: BorderRadius.circular(10)),
+                        child: Text(widget.message ?? notice!, style: type(13, widget.message != null ? const Color(0xff9f1239) : green, 700)))),
+                      const SizedBox(height: 10),
+                    ],
+                    if (creating) field(name, 'Full name', Icons.person_outline, autofill: const [AutofillHints.name],
+                      validator: (v) => (v?.trim().length ?? 0) < 2 ? 'Enter your full name' : null),
+                    if (normal || forgot) field(email, 'Email address', Icons.mail_outline, keyboard: TextInputType.emailAddress,
+                      autofill: const [AutofillHints.email], validator: (v) => v == null ||
+                        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v.trim()) ? 'Enter a valid email address' : null),
+                    if (verifying || resetting) field(code, '8-digit code', Icons.pin_outlined, keyboard: TextInputType.number,
+                      autofill: const [AutofillHints.oneTimeCode], validator: (v) => !RegExp(r'^\d{8}$').hasMatch(v?.trim() ?? '') ? 'Enter the 8-digit code' : null),
+                    if (normal || resetting) field(password, resetting ? 'New password' : 'Password', Icons.lock_outline,
+                      secret: true, visibility: true, validator: passwordCheck,
+                      autofill: [creating || resetting ? AutofillHints.newPassword : AutofillHints.password]),
+                    if (creating || resetting) field(confirmation, 'Confirm password', Icons.lock_outline, secret: true,
+                      validator: (v) => v != password.text ? 'Passwords do not match' : null),
+                    if (creating || resetting) Text('Use at least 12 characters.', style: type(12, soft, 600)),
+                    if (mode == 'login') Align(alignment: Alignment.centerRight, child: TextButton(
+                      onPressed: busy ? null : () => change('forgot-password'), child: Text('Forgot password?', style: type(13, green, 800)))),
+                    const SizedBox(height: 6),
+                    FilledButton(onPressed: busy || widget.onEmailAction == null ? null : submit,
+                      style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      child: Text(busy ? 'Please wait…' : creating ? 'Create account' : verifying ? 'Verify email' :
+                        resetting ? 'Set new password' : forgot ? 'Send reset code' : 'Sign in', style: type(15, Colors.white, 800))),
+                    if (normal) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [const Expanded(child: Divider(color: Color(0xffdce5e8))),
+                        Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('or continue with', textAlign: TextAlign.center, style: type(12, soft, 600)))),
+                        const Expanded(child: Divider(color: Color(0xffdce5e8)))]),
+                      const SizedBox(height: 10),
+                      OutlinedButton(style: OutlinedButton.styleFrom(backgroundColor: Colors.white,
+                        foregroundColor: ink, minimumSize: const Size(0, 48), side: const BorderSide(color: Color(0xffcbd9df)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        onPressed: busy ? null : widget.onSignIn,
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          SizedBox(width: 20, height: 20, child: Image.asset('assets/google.png')),
+                          const SizedBox(width: 10), Flexible(child: Text(busy ? 'Signing in…' : creating ? 'Sign up with Google' : 'Continue with Google',
+                            style: type(14, ink, 800))),
+                        ])),
+                      Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text(creating ? 'Already have an account?' : 'New to Nepal Fantasy?', style: type(12, soft, 600)),
+                        TextButton(key: const ValueKey('auth-mode-toggle'), onPressed: busy ? null : () => change(creating ? 'login' : 'register'),
+                          child: Text(creating ? 'Sign in' : 'Sign up', style: type(13, green, 800))),
+                      ]),
+                    ] else ...[
+                      TextButton(onPressed: busy ? null : () => change(verifying ? 'register' : resetting ? 'forgot-password' : 'login'),
+                        child: Text(verifying || resetting ? 'Request another code' : 'Back to sign in', style: type(13, green, 800))),
+                      if (verifying || resetting) TextButton(onPressed: busy ? null : () => change('login'),
+                        child: Text('Back to sign in', style: type(13, green, 800))),
+                    ],
+                  ])))),
+            ),
+            Padding(padding: const EdgeInsets.all(16), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.shield_outlined, size: 17, color: mint), const SizedBox(width: 7),
+              Flexible(child: Text('Free to play · No payments or wagering', textAlign: TextAlign.center, style: type(12, muted, 600)))
+            ])),
+          ]))));
     })));
+  }
 }
