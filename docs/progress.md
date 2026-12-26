@@ -146,3 +146,6 @@ Review branch feature/mobile-premium-app-redesign is based on approved-for-desig
 
 ## Mobile email authentication and guided home
 Draft feature: password registration with verification, password login, recovery, authenticated account profile, form-first design, season onboarding and prioritized team entry. Existing Google, squad and transfer rules unchanged. Added auth security and widget regression cases; CI evidence to be recorded in draft PR. Requires real mail transport, live Google and emulator acceptance before release.
+
+### Authentication isolated acceptance follow-up
+Owner approved the rendered design. Added fresh-worktree preparation, isolated Compose configuration on 8002 and Windows acceptance runbook. PR #37 at 558f1ad passed backend tests, Flutter analysis/tests, cross-stack and smoke; APK job pending at last observation. Live SMTP, Google and emulator acceptance remain HOLD; no existing database, credentials or installed app touched. New helper CI checks syntax and public-ID parsing; no local Windows execution claimed.

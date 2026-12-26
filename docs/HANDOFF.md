@@ -117,3 +117,6 @@ Review branch feature/mobile-premium-app-redesign is based on approved-for-desig
 - Local SMTP is an external requirement. For isolated synthetic development only, MAIL_MAILER=log allows reading the code locally from storage/logs; do not share or commit codes/logs. Configure a real authorized mail transport before a real-user pilot. No production activation or local migration performed.
 - Cross-stack CI applies the module to the pinned schedule/squad backend and exercises actual registration, verification, token, fixture and recovery paths. Widget render suite captures auth forms and guided home. Evidence pending CI; live OAuth/email delivery/device acceptance remain external.
 - Keep draft and do not update emulator until owner approves renders. Existing database and credentials unchanged.
+
+## Auth isolated acceptance
+Use docs/AUTH-LOCAL-ACCEPTANCE.md from feature/auth-isolated-acceptance. New worktrees and explicit local project nf-auth-acceptance use the CI-tested pin and email module, with synthetic seed and local log-only mail. The preparation script makes no DB or device changes. Owner must run the new stack and record results. Existing checkout/8000/8001 and emulator are not modified; do not merge or overwrite. Live device, real mail and product gates remain HOLD.
