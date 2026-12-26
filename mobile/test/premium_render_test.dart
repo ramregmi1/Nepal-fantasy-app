@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nepal_fantasy/main.dart';
+import 'package:nepal_fantasy/team_hub.dart';
+import 'squad_contract_test.dart' as f;
 
 import 'render_ui.dart' show sample, now, names;
 
@@ -126,14 +128,28 @@ void main() {
     await tap(find.text('Points & rankings'));
     await capture('points-unavailable');
     await t.pageBack(); await t.pumpAndSettle();
+    await tap(find.text('Game rules'));
+    await capture('game-rules');
+    await t.pageBack(); await t.pumpAndSettle();
     await tap(find.text('Profile'));
     await capture('profile');
+    await t.ensureVisible(find.text('Compact cards'));
+    await t.pumpAndSettle();
+    await capture('profile-preferences');
+    final savedApi = f.apiFor((_) async => f.data(f.snapshot(f.selection())));
+    addTearDown(savedApi.close);
+    await mount(Scaffold(appBar: AppBar(title: const Text('My Team')), body: SafeArea(child: ListView(
+      padding: const EdgeInsets.all(16), children: [TeamHub(api: savedApi, seasonId: f.season, onExpired: () {})],
+    ))));
+    await capture('saved-team-hub');
     await browse('expired');
     expect(find.text('No upcoming deadline'), findsOneWidget);
     await capture('no-deadline');
     await tap(find.text('Fixtures'));
     await tap(find.text('Past kickoff'));
     expect(find.text('Kickoff passed'), findsWidgets);
+    t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await t.pumpAndSettle();
     await capture('historical-fixtures');
     await browse('empty');
     await tap(find.text('Players'));

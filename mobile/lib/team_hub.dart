@@ -89,11 +89,16 @@ void showFantasyInfo(BuildContext context, {required bool points}) {
     appBar: AppBar(title: Text(points ? 'Points & rankings' : 'Game rules')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
       if (points) ...[
-        const Icon(Icons.analytics_outlined, color: mint, size: 48),
-        const SizedBox(height: 16),
-        Text('Points are not published yet', style: type(24)),
-        const SizedBox(height: 12),
-        Text('The current mobile API does not provide verified gameweek points or league rankings. No scores or ranks are estimated.', style: type(15, muted)),
+        Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: surface, border: Border.all(color: line), borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Icon(Icons.analytics_outlined, color: mint, size: 48),
+            const SizedBox(height: 16),
+            Text('Points are not published yet', style: type(24), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            Text('Verified gameweek points and league rankings will appear when the server publishes them. No scores or ranks are estimated.', style: type(14, muted, 600), textAlign: TextAlign.center),
+            const SizedBox(height: 18),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Back to fantasy centre')),
+          ])),
       ] else ...[
         Text('15-player squad', style: type(23)),
         Text('2 GK · 5 DEF · 5 MID · 3 FWD', style: type(15, muted)),

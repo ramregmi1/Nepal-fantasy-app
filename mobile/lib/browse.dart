@@ -707,17 +707,8 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 680),
-                      child: RefreshIndicator(
-                          onRefresh: refresh,
-                          notificationPredicate: (_) => tab != 3,
-                          child: ListView(
-                              key: PageStorageKey('$tab-$season'),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-                              children: [
-                                Row(children: [
+                      child: Column(children: [
+                        Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 8), child: Row(children: [
                                   Expanded(
                                       child: tab == 0
                                           ? const Brand()
@@ -736,7 +727,17 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
                                             backgroundColor: panel,
                                             child: Icon(Icons.person_outline,
                                                 color: mint, size: 21)))
-                                ]),
+                                ])),
+                        Expanded(child: RefreshIndicator(
+                          onRefresh: refresh,
+                          notificationPredicate: (_) => tab != 3,
+                          child: ListView(
+                              key: PageStorageKey('$tab-$season'),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                              children: [
                                 if (widget.signingOut)
                                   const LinearProgressIndicator(),
                                 if (widget.sessionMessage != null)
@@ -821,5 +822,6 @@ class _BrowsePageState extends State<BrowsePage> with WidgetsBindingObserver {
 
                                   ]
                                 ]
-                              ])))))));
+                              ]))),
+                      ]))))));
 }

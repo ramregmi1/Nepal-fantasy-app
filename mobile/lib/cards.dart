@@ -351,8 +351,8 @@ class PlayerRow extends StatelessWidget {
         muted;
     final status = '${player['status']}';
     final active = status == 'active';
-    Widget kit(double size) =>
-        CustomPaint(size: Size.square(size), painter: Shirt(color));
+    final clubName = '${player['club']['name']}';
+    Widget kit(double size) => ClubKit(clubName, size: size);
     void open() => showModalBottomSheet<void>(
         context: context,
         useSafeArea: true,
@@ -376,17 +376,12 @@ class PlayerRow extends StatelessWidget {
               }.entries)
                 ListTile(
                     title: Text(entry.key),
-                    trailing: Text('${entry.value}', style: type(16, mint))),
+                    trailing: Text('${entry.value}', style: type(16, entry.key == 'Status' && !active ? const Color(0xfffbbf24) : mint))),
               TextButton(
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('Close'))
             ])));
     if (directory) {
-      final clubId = player['club']['id'];
-      final clubName = '${player['club']['name']}';
-      final kitIndex = clubId is int ? clubId : clubName.codeUnits.fold<int>(0, (a, b) => a + b);
-      const colors = [Color(0xfff9c74f), Color(0xff74d5ff), Color(0xffe7edff), Color(0xffb7a0ff), Color(0xff40dfae), Color(0xfff06368)];
-      final kitColor = colors[kitIndex.abs() % colors.length];
       return Padding(padding: const EdgeInsets.only(bottom: 7), child: Material(
         color: surface,
         borderRadius: BorderRadius.circular(12),
@@ -394,10 +389,10 @@ class PlayerRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: open,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 7 : 12),
             decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              CustomPaint(size: const Size.square(40), painter: Shirt(kitColor, pattern: kitIndex.abs() % 3)),
+              kit(compact ? 29 : 38),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${player['name']}', style: type(16, Colors.white, 800), maxLines: 1, overflow: TextOverflow.ellipsis),
