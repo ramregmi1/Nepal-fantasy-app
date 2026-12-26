@@ -229,6 +229,24 @@ class FantasyApi {
     return result['data'] as Map<String, dynamic>?;
   }
 
+  Future<FixturePage> fixtures(int seasonId, {String? kickoffStatus, int page = 1}) async {
+    final result = await _request('GET', 'fixtures', query: {
+      'season_id': '$seasonId', 'page': '$page', 'per_page': '25',
+      if (kickoffStatus != null) 'kickoff_status': kickoffStatus,
+    });
+    final meta = result['meta'] as Map<String, dynamic>;
+    return FixturePage((result['data'] as List).cast<Map<String, dynamic>>(),
+      meta['current_page'] as int, meta['last_page'] as int);
+  }
+
+  Future<List<Map<String, dynamic>>> gameweeks(int seasonId, {String? deadlineStatus}) async {
+    final result = await _request('GET', 'gameweeks', query: {
+      'season_id': '$seasonId', 'per_page': '100',
+      if (deadlineStatus != null) 'deadline_status': deadlineStatus,
+    });
+    return (result['data'] as List).cast<Map<String, dynamic>>();
+  }
+
   Future<PlayerPage> players(
       int seasonId, String search, String? position, int page) async {
     final result = await _request('GET', 'players', query: {
@@ -325,4 +343,10 @@ class PlayerPage {
   final List<Map<String, dynamic>> players;
   final int page;
   final int lastPage;
+}
+
+class FixturePage {
+  const FixturePage(this.fixtures, this.page, this.lastPage);
+  final List<Map<String, dynamic>> fixtures;
+  final int page, lastPage;
 }

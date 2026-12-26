@@ -3,6 +3,7 @@ import 'api.dart';
 import 'design.dart';
 import 'squad_builder_page.dart';
 import 'squad_contract.dart';
+import 'stadium.dart';
 
 class TeamHub extends StatefulWidget {
   const TeamHub({super.key, required this.api, required this.seasonId, required this.onExpired});
@@ -43,9 +44,12 @@ class _TeamHubState extends State<TeamHub> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     const SizedBox(height: 14),
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: surface, borderRadius: radius, border: Border.all(color: line)),
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xff15373d), surface]), borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Your fantasy squad', style: type(23)),
+        Row(children: [
+          Expanded(child: Text('Your fantasy squad', style: type(23))),
+          const Icon(Icons.sports_soccer, color: mint, size: 29),
+        ]),
         const SizedBox(height: 10),
         if (loading) const LinearProgressIndicator()
         else if (error != null) ...[
@@ -55,20 +59,26 @@ class _TeamHubState extends State<TeamHub> {
         ] else ...[
           Text(saved == null ? 'Build your 15-player squad with 100 virtual credits.' :
             '${saved!.players.length}/15 players · ${(saved!.remainingHalfCredits / 2).toStringAsFixed(1)} credits left', style: type(14, muted)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          ClipRRect(borderRadius: radius, child: const SizedBox(height: 110, width: double.infinity,
+            child: CustomPaint(painter: Stadium()))),
+          const SizedBox(height: 12),
           if (saved != null) Text(saved!.locked ? 'Saved gameweek · Locked' : 'Saved gameweek ${saved!.selection.gameweekId}', style: type(13, mint)),
           FilledButton.icon(onPressed: () => open(false), icon: const Icon(Icons.sports_soccer),
             label: Text(saved == null ? 'Create Team' : 'View My Team')),
+          const SizedBox(height: 6),
           OutlinedButton.icon(onPressed: saved == null ? null : () => open(true),
             icon: const Icon(Icons.swap_horiz), label: const Text('Transfers')),
         ]
       ])),
     const SizedBox(height: 12),
-    ListTile(tileColor: surface, leading: const Icon(Icons.analytics_outlined, color: mint),
+    Text('Fantasy centre', style: type(19)),
+    const SizedBox(height: 8),
+    ListTile(shape: const RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)), tileColor: surface, leading: const Icon(Icons.analytics_outlined, color: mint),
       title: const Text('Points & rankings'), subtitle: const Text('Scoring status'), trailing: const Icon(Icons.chevron_right),
       onTap: () => showFantasyInfo(context, points: true)),
     const SizedBox(height: 8),
-    ListTile(tileColor: surface, leading: const Icon(Icons.rule, color: mint),
+    ListTile(shape: const RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)), tileColor: surface, leading: const Icon(Icons.rule, color: mint),
       title: const Text('Game rules'), trailing: const Icon(Icons.chevron_right),
       onTap: () => showFantasyInfo(context, points: false)),
   ]);
@@ -79,6 +89,8 @@ void showFantasyInfo(BuildContext context, {required bool points}) {
     appBar: AppBar(title: Text(points ? 'Points & rankings' : 'Game rules')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
       if (points) ...[
+        const Icon(Icons.analytics_outlined, color: mint, size: 48),
+        const SizedBox(height: 16),
         Text('Points are not published yet', style: type(24)),
         const SizedBox(height: 12),
         Text('The current mobile API does not provide verified gameweek points or league rankings. No scores or ranks are estimated.', style: type(15, muted)),

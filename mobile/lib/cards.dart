@@ -166,10 +166,10 @@ class WeekBanner extends StatelessWidget {
         child: CustomPaint(
             painter: const Stadium(),
             child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                        colors: [night, Color(0xe0081426), Color(0x70102440)],
+                        colors: [Color(0xff102b36), Color(0xe0081426), Color(0x70102440)],
                         stops: [0, .50, 1])),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +196,7 @@ class WeekBanner extends StatelessWidget {
                             style: type(30, mint, 800).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
                       const SizedBox(height: 4),
                       Row(children: [
-                        Container(width: 3, height: 18, color: crimson),
+                        Container(width: 3, height: 18, color: mint),
                         const SizedBox(width: 8),
                         Expanded(child: Text(
                             nepalTime(week['deadline_nepal'] ?? week['deadline']),
@@ -247,23 +247,35 @@ class FixtureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(color: surface, borderRadius: radius,
           border: Border.all(color: line)),
-      child: Row(children: [
-        team('home'),
-        Flexible(
-            flex: 1,
-            child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('KICKOFF',
-                  style: type(10, muted, 800).copyWith(letterSpacing: .8)),
-              const SizedBox(height: 5),
-              Text(nepalTime(fixture['kickoff']).split(' · ').last,
-                  style: type(16, mint), textAlign: TextAlign.center)
-            ]))),
-        team('away')
+      child: Column(children: [
+        if (fixture['gameweek'] is Map || fixture['kickoff_status'] != null) ...[
+          Row(children: [
+            Expanded(child: Text('${(fixture['gameweek'] as Map?)?['name'] ?? 'Fixture'}${(fixture['gameweek'] as Map?)?['deadline_status'] == 'locked' ? ' · Locked' : ''}',
+              style: type(11, muted, 700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Text(fixture['kickoff_status'] == 'kickoff_passed' ? 'Kickoff passed' :
+              fixture['kickoff_status'] == 'upcoming' ? 'Upcoming' : '',
+              style: type(11, fixture['kickoff_status'] == 'upcoming' ? mint : muted, 700)),
+          ]),
+          const SizedBox(height: 9),
+        ],
+        Row(children: [
+          team('home'),
+          Flexible(
+              flex: 1,
+              child: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('KICKOFF',
+                    style: type(10, muted, 800).copyWith(letterSpacing: .8)),
+                const SizedBox(height: 5),
+                Text(nepalTime(fixture['kickoff']).split(' · ').last,
+                    style: type(15, mint), textAlign: TextAlign.center)
+              ]))),
+          team('away')
+        ]),
       ]));
 }
 
@@ -375,13 +387,15 @@ class PlayerRow extends StatelessWidget {
       final kitIndex = clubId is int ? clubId : clubName.codeUnits.fold<int>(0, (a, b) => a + b);
       const colors = [Color(0xfff9c74f), Color(0xff74d5ff), Color(0xffe7edff), Color(0xffb7a0ff), Color(0xff40dfae), Color(0xfff06368)];
       final kitColor = colors[kitIndex.abs() % colors.length];
-      return Material(
+      return Padding(padding: const EdgeInsets.only(bottom: 7), child: Material(
         color: surface,
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
+          borderRadius: BorderRadius.circular(12),
           onTap: open,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+            decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
               CustomPaint(size: const Size.square(40), painter: Shirt(kitColor, pattern: kitIndex.abs() % 3)),
               const SizedBox(width: 12),
@@ -395,7 +409,7 @@ class PlayerRow extends StatelessWidget {
               SizedBox(width: 58, child: Text('${player['price']}', textAlign: TextAlign.end, style: type(16, Colors.white, 800))),
               const SizedBox(width: 8),
               const Icon(Icons.chevron_right, size: 19, color: muted)
-            ]))));
+            ])))));
     }
     return Padding(
         padding: const EdgeInsets.only(bottom: 8),

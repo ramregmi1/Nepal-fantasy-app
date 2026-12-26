@@ -70,6 +70,12 @@ jobs:
           name: integrated-squad-renders
           path: mobile/build/integrated-squad-renders/*.png
           if-no-files-found: error
+      - name: Upload app-wide rendered screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-app-renders
+          path: mobile/build/premium-previews/*.png
+          if-no-files-found: error
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
