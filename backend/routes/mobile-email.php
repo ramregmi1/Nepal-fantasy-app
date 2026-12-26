@@ -14,4 +14,8 @@ Route::prefix('v1/auth')->group(function () {
     });
     Route::get('me', [MobileEmailAuthController::class, 'me'])
         ->middleware(['auth:sanctum', RequireMobileToken::class, 'throttle:120,1']);
+    Route::middleware(['auth:sanctum', RequireMobileToken::class, 'throttle:10,1'])->group(function () {
+        Route::post('link-password', [MobileEmailAuthController::class, 'requestPasswordLink']);
+        Route::post('confirm-password-link', [MobileEmailAuthController::class, 'completePasswordLink']);
+    });
 });
