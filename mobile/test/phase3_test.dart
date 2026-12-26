@@ -269,6 +269,12 @@ void main() {
           ]
         });
       }
+      if (r.url.path.endsWith('/fixtures')) {
+        return jsonResponse({'data': List.generate(4, (i) => {
+          'id': i + 1, 'home': {'name': 'Club ${i + 1}'}, 'away': {'name': 'Visitors'},
+          'kickoff': '2027-01-02T12:15:00Z', 'kickoff_status': 'upcoming',
+        }), 'meta': {'current_page': 1, 'last_page': 1}});
+      }
       if (r.url.path.endsWith('/current')) {
         return jsonResponse({
           'data': {

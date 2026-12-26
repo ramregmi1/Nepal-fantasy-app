@@ -76,6 +76,9 @@ void main() {
     expect(workspace.modeAt(clock), SquadEditMode.initial);
     final firstRound = await api.currentGameweek(season);
     expect((firstRound!['fixtures'] as List).length, 1);
+    await expectLater(anonymous.fixtures(season), throwsA(status(401)));
+    expect((await api.fixtures(season)).fixtures.length, 2);
+    expect((await api.gameweeks(season, deadlineStatus: 'open')).length, 2);
 
     var editor = SquadEditor(workspace);
     for (final quota in positionQuotas.entries) {
@@ -158,6 +161,8 @@ void main() {
     final locked = await session.load();
     expect(locked.modeAt(clock), SquadEditMode.locked);
     expect(locked.currentRound, isNull);
+    expect((await api.fixtures(season)).fixtures.length, 2);
+    expect((await api.gameweeks(season, deadlineStatus: 'locked')).length, 2);
     expect(locked.saved!.locked, isTrue);
     await expectLater(api.updateCaptain(seasonId: season, gameweekId: weeks.last,
         expectedVersion: 1, captainId: keeper, viceCaptainId: defender), throwsA(status(409)));

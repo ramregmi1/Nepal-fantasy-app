@@ -53,6 +53,19 @@ FantasyApi sample({String mode = 'normal', VoidCallback? onWeek}) => FantasyApi(
       }
       final path = r.url.path;
       if (path.endsWith('current')) onWeek?.call();
+      if (path.endsWith('/squad')) return http.Response(jsonEncode({'data': null}), 200);
+      if (path.endsWith('/fixtures')) {
+        final past = mode == 'expired';
+        final filter = r.url.queryParameters['kickoff_status'];
+        final fixtures = [for (int i = 0; i < 5; i++) {
+          'id': i + 1, 'gameweek': {'name': 'Gameweek 05', 'deadline_status': past ? 'locked' : 'open'},
+          'home': {'name': clubs[(i * 2) % 6]}, 'away': {'name': clubs[(i * 2 + 1) % 6]},
+          'kickoff': DateTime.utc(2027, 1, past ? 10 : 16 + i ~/ 2, 12, 15).toIso8601String(),
+          'kickoff_status': past ? 'kickoff_passed' : 'upcoming',
+        }];
+        return http.Response(jsonEncode({'data': filter == null || filter == (past ? 'kickoff_passed' : 'upcoming') ? fixtures : [],
+          'meta': {'current_page': 1, 'last_page': 1}}), 200);
+      }
       final Object data = path.endsWith('competitions')
           ? [
               for (int i = 0; i < 3; i++)

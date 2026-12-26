@@ -1,13 +1,13 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nepal_fantasy/main.dart';
+import 'package:nepal_fantasy/team_hub.dart';
+import 'squad_contract_test.dart' as f;
 
 import 'render_ui.dart' show sample, now, names;
 
@@ -80,17 +80,7 @@ void main() {
         final dir = Directory('build/premium-previews')..createSync(recursive: true);
         File('${dir.path}/$name.png').writeAsBytesSync(png);
         image.dispose();
-        // These are mock-only renders. The existing CI workflow cannot be
-        // changed in a mobile-only PR; bounded chunks allow visual review.
-        if (Platform.environment['CI'] == 'true' && ['sign-in', 'sign-up', 'players'].contains(name)) {
-          final encoded = base64Encode(png);
-          const chunkSize = 2800;
-          final count = (encoded.length + chunkSize - 1) ~/ chunkSize;
-          for (var i = 0; i < count; i++) {
-            final end = (i + 1) * chunkSize;
-            debugPrintSynchronously('NF_PREVIEW $name $i/$count ${encoded.substring(i * chunkSize, end > encoded.length ? encoded.length : end)}');
-          }
-        }
+
       });
     }
 
@@ -133,11 +123,34 @@ void main() {
     await tap(find.text('Close'));
     await tap(find.text('Fixtures'));
     await capture('fixtures');
+    await tap(find.text('Team'));
+    await capture('team-hub');
+    await tap(find.text('Points & rankings'));
+    await capture('points-unavailable');
+    await t.pageBack(); await t.pumpAndSettle();
+    await tap(find.text('Game rules'));
+    await capture('game-rules');
+    await t.pageBack(); await t.pumpAndSettle();
     await tap(find.text('Profile'));
     await capture('profile');
+    await t.ensureVisible(find.text('Compact cards'));
+    await t.pumpAndSettle();
+    await capture('profile-preferences');
+    final savedApi = f.apiFor((_) async => f.data(f.snapshot(f.selection())));
+    addTearDown(savedApi.close);
+    await mount(Scaffold(appBar: AppBar(title: const Text('My Team')), body: SafeArea(child: ListView(
+      padding: const EdgeInsets.all(16), children: [TeamHub(api: savedApi, seasonId: f.season, onExpired: () {})],
+    ))));
+    await capture('saved-team-hub');
     await browse('expired');
     expect(find.text('No upcoming deadline'), findsOneWidget);
     await capture('no-deadline');
+    await tap(find.text('Fixtures'));
+    await tap(find.text('Past kickoff'));
+    expect(find.text('Kickoff passed'), findsWidgets);
+    t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+    await t.pumpAndSettle();
+    await capture('historical-fixtures');
     await browse('empty');
     await tap(find.text('Players'));
     await capture('empty-players');
@@ -152,6 +165,12 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.pumpAndSettle();
     await capture('connection-error');
+    await t.binding.setSurfaceSize(const Size(360, 780));
+    await mount(SignInPage(busy: false, onSignIn: () {}));
+    await tap(find.byKey(const ValueKey('auth-mode-toggle')));
+    await capture('compact-sign-up');
+    await mount(SignInPage(busy: false, message: 'Unable to connect. Please retry.', onSignIn: () {}));
+    await capture('sign-in-error');
     await t.pumpWidget(const SizedBox());
   });
 }
