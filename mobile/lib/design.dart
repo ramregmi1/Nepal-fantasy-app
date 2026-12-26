@@ -224,7 +224,7 @@ class _SignInPageState extends State<SignInPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(height: heroHeight, child: Stack(fit: StackFit.expand, children: [
               Image.asset('assets/nepal-login-hero.jpg', fit: BoxFit.cover,
-                alignment: const Alignment(.36, -.31), excludeFromSemantics: true),
+                alignment: const Alignment(.36, -.78), excludeFromSemantics: true),
               const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
                 begin: Alignment.centerLeft, end: Alignment.centerRight,
                 colors: [Color(0xee081426), Color(0x64081426), Color(0x08081426)]))),
@@ -277,7 +277,7 @@ class _SignInPageState extends State<SignInPage> {
                     if (normal) ...[
                       const SizedBox(height: 10),
                       Row(children: [const Expanded(child: Divider(color: Color(0xffdce5e8))),
-                        Flexible(flex: 4, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('or continue with', textAlign: TextAlign.center, style: type(12, soft, 600)))),
+                        Flexible(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('or continue with', textAlign: TextAlign.center, style: type(12, soft, 600)))),
                         const Expanded(child: Divider(color: Color(0xffdce5e8)))]),
                       const SizedBox(height: 10),
                       OutlinedButton(style: OutlinedButton.styleFrom(backgroundColor: Colors.white,
